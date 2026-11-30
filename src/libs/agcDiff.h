@@ -27,7 +27,7 @@ struct ShaderRegister;
 struct Shader;
 } // namespace Libs::Graphics
 
-namespace Libs::Graphics::Gen5 {
+namespace Libs::Graphics::Agc {
 
 struct CommandBuffer;
 
@@ -277,6 +277,6 @@ struct Wrap<F, Tag> {
 
 } // namespace AgcDiff
 
-} // namespace Libs::Graphics::Gen5
+} // namespace Libs::Graphics::Agc
 
 #endif /* EMULATOR_INCLUDE_EMULATOR_LIBS_AGC_DIFF_H_ */

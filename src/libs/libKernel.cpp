@@ -65,7 +65,15 @@ int          GetArgc();
 const char** GetArgv();
 } // namespace LibC
 
-LIB_VERSION("libkernel", 1, "libkernel", 1, 1);
+LIB_NAME("libkernel", "libkernel");
+
+// Registers a function that both the Posix and the libkernel library export.
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
+#define LIB_FUNC_POSIX_KERNEL(n, f)                                                                \
+	{                                                                                              \
+		LIB_FUNC_IN("Posix", n, f);                                                                \
+		LIB_FUNC_IN("libkernel", n, f);                                                            \
+	}
 
 namespace LibKernelApr {
 LIB_DEFINE(InitLibKernel_1_Apr);
@@ -186,29 +194,13 @@ static const Loader::SymbolRecord* kernel_find_export_symbol(const Loader::Symbo
 	EXIT_IF(symbol == nullptr);
 
 	const auto nid = kernel_symbol_to_nid(symbol);
-
-	if (const auto* record = symbols->FindByNid(nid, Loader::SymbolType::Func); record != nullptr) {
-		return record;
+	for (auto type:
+	     {Loader::SymbolType::Func, Loader::SymbolType::Object, Loader::SymbolType::NoType}) {
+		if (const auto* record = symbols->FindByNid(nid, type); record != nullptr) {
+			return record;
+		}
 	}
-	if (const auto* record = symbols->FindByNid(nid, Loader::SymbolType::Object);
-	    record != nullptr) {
-		return record;
-	}
-	if (const auto* record = symbols->FindByNid(nid, Loader::SymbolType::NoType);
-	    record != nullptr) {
-		return record;
-	}
-
-	const auto symbol_name = std::string(symbol);
-	if (const auto* record = symbols->FindByName(symbol_name, Loader::SymbolType::Func);
-	    record != nullptr) {
-		return record;
-	}
-	if (const auto* record = symbols->FindByName(symbol_name, Loader::SymbolType::Object);
-	    record != nullptr) {
-		return record;
-	}
-	return symbols->FindByName(symbol_name, Loader::SymbolType::NoType);
+	return nullptr;
 }
 
 static void* KYTY_SYSV_ABI KernelApplicationHeapGetMem(uint64_t alignment, uint64_t size) {
@@ -569,21 +561,6 @@ static bool IsAllowedExceptionSignal(int signum) {
 static void* g_exception_handlers[130] = {};
 
 using exception_handler_func_t = KYTY_SYSV_ABI void (*)(int, void*);
-
-static thread_local bool g_dispatching_signal_handler = false;
-
-struct SignalDispatchScope {
-	SignalDispatchScope(): previous(g_dispatching_signal_handler) {
-		g_dispatching_signal_handler = true;
-	}
-	~SignalDispatchScope() { g_dispatching_signal_handler = previous; }
-
-	bool previous;
-};
-
-bool KernelIsDispatchingSignalOnCurrentThread() {
-	return g_dispatching_signal_handler;
-}
 
 #if KYTY_PLATFORM != KYTY_PLATFORM_WINDOWS
 static void WaitForSignalDispatch(Pthread thread, int signum) {
@@ -1029,6 +1006,22 @@ static void ApplySignalUcontextToHost(ucontext_t* dst_ctx, const SignalUcontext&
 #endif
 }
 
+// A thread running a guest signal handler: a system call it makes must not run another handler.
+static thread_local bool g_dispatching_signal_handler = false;
+
+struct SignalDispatchScope {
+	SignalDispatchScope(): previous(g_dispatching_signal_handler) {
+		g_dispatching_signal_handler = true;
+	}
+	~SignalDispatchScope() { g_dispatching_signal_handler = previous; }
+
+	bool previous;
+};
+
+bool KernelIsDispatchingSignalOnCurrentThread() {
+	return g_dispatching_signal_handler;
+}
+
 static void HostSignalDispatchHandler(int /*host_signal*/, siginfo_t* /*info*/,
                                       void* native_context) {
 	Pthread current = PthreadSelfOrNull();
@@ -1045,6 +1038,7 @@ static void HostSignalDispatchHandler(int /*host_signal*/, siginfo_t* /*info*/,
 
 		auto* handler = reinterpret_cast<exception_handler_func_t>(g_exception_handlers[signum]);
 		if (handler != nullptr) {
+			// A signal raised while this one's handler runs waits for it to return.
 			SignalDispatchScope scope;
 			auto                ctx = CreateSignalUcontextFromHost(host_ctx);
 			if (IsGuestCodeAddress(ctx.uc_mcontext.mc_rip)) {
@@ -1107,29 +1101,30 @@ static void SignalApcHandler(void* arg1, void* arg2, void* /*arg3*/, PCONTEXT co
 
 	auto* handler = reinterpret_cast<exception_handler_func_t>(g_exception_handlers[signum]);
 	if (handler != nullptr) {
-		SignalDispatchScope scope;
-		auto                ctx           = CreateSignalUcontext(context);
-		auto                guest_context = IsGuestCodeAddress(ctx.uc_mcontext.mc_rip);
-		if (!guest_context) {
+		auto ctx = CreateSignalUcontext(context);
+		if (!IsGuestCodeAddress(ctx.uc_mcontext.mc_rip)) {
 			SanitizeNonGuestSignalUcontext(&ctx, thread);
-			std::thread([thread, signum, handler, ctx]() mutable {
-				SignalDispatchScope helper_scope;
-				auto*               previous_self = PthreadSwapSelfForSignal(thread);
+			std::thread([thread, signum, handler, ctx,
+			             tcb = Loader::RuntimeLinker::GetThreadTcb()]() mutable {
+				Loader::RuntimeLinker::SetThreadTcb(tcb);
+				auto* previous_self = PthreadSwapSelfForSignal(thread);
 				handler(signum, &ctx);
 				PthreadSwapSelfForSignal(previous_self);
 			}).detach();
 			return;
 		}
 		handler(signum, &ctx);
-		if (guest_context) {
-			ApplySignalUcontext(context, ctx);
-		}
+		ApplySignalUcontext(context, ctx);
 	}
 }
 
 #endif
 
 void KernelDispatchPendingSignalForCurrentThread() {
+	// A handler that runs on this thread: a signal raised meanwhile waits for it to return.
+	if (g_dispatching_signal_handler) {
+		return;
+	}
 	Pthread current = PthreadSelfOrNull();
 	// Called on every sleep and yield: one plain load instead of a locked RMW per signal number.
 	if (!PthreadHasAnyPendingSignal(current)) {
@@ -1238,10 +1233,13 @@ static int KYTY_SYSV_ABI KernelRaiseException(Pthread thread, int signum) {
 #elif defined(__x86_64__)
 		// Deliver on the target thread.
 		if (thread == PthreadSelfOrNull()) {
+			// Raises from other threads wait until the handler returns, as for a delivered signal.
+			const bool          was_blocked = Common::HostException::SetGuestSignalDispatchBlocked(true);
 			SignalDispatchScope scope;
 			auto                ctx = CreateCurrentGuestCallSignalUcontext(
 			    reinterpret_cast<uint64_t>(__builtin_return_address(0)));
 			handler(signum, &ctx);
+			Common::HostException::SetGuestSignalDispatchBlocked(was_blocked);
 			return OK;
 		}
 
@@ -1256,11 +1254,11 @@ static int KYTY_SYSV_ABI KernelRaiseException(Pthread thread, int signum) {
 			return KERNEL_ERROR_EINVAL;
 		}
 
-		PthreadWakeForSignal(thread);
 		WaitForSignalDispatch(thread, signum);
 		return OK;
 #else
-		auto ctx = CreateSignalUcontext();
+		SignalDispatchScope scope;
+		auto                ctx = CreateSignalUcontext();
 		handler(signum, &ctx);
 #endif
 	}
@@ -1384,6 +1382,24 @@ static void* KYTY_SYSV_ABI KernelGetProcParam() {
 	auto* rt = Common::Singleton<Loader::RuntimeLinker>::Instance(); // NOLINT
 
 	return reinterpret_cast<void*>(rt->GetProcParam());
+}
+
+int KYTY_SYSV_ABI KernelGetProsperoCompiledSdkVersion(uint32_t* version) {
+	PRINT_NAME();
+
+	if (version == nullptr) {
+		return KERNEL_ERROR_EINVAL;
+	}
+	// The procparam starts with its u64 size and holds the compiled SDK version at +0x14.
+	const auto param = Common::Singleton<Loader::RuntimeLinker>::Instance()->GetProcParam(); // NOLINT
+	*version = param != 0 && *reinterpret_cast<const uint64_t*>(param) >= 0x18
+	               ? *reinterpret_cast<const uint32_t*>(param + 0x14)
+	               : 0;
+	return OK;
+}
+
+static int KYTY_SYSV_ABI KernelIsTrinityHardware() {
+	return Config::Ps5ProEnabled();
 }
 
 static int KYTY_SYSV_ABI KernelIsTrinityMode() {
@@ -1921,7 +1937,7 @@ uint64_t KYTY_SYSV_ABI KernelGetGPI() {
 
 namespace LibKernelWriteThrottling {
 
-LIB_VERSION("libkernel_write_throttling", 1, "libkernel", 1, 1);
+LIB_NAME("libkernel_write_throttling", "libkernel");
 
 static uint64_t KYTY_SYSV_ABI WriteThrottlingStub() {
 	return 0;
@@ -1933,9 +1949,84 @@ LIB_DEFINE(InitLibKernelWriteThrottling) {
 
 } // namespace LibKernelWriteThrottling
 
+namespace LibKernelModuleInfo {
+
+LIB_NAME("libkernel_module_info", "libkernel");
+
+struct ModuleInfo2 {
+	uint64_t st_size;
+	char     name[256];
+	struct {
+		uint64_t address;
+		uint32_t size;
+		int32_t  prot;
+	} segments[4];
+	uint32_t segment_count;
+	uint8_t  fingerprint[20];
+};
+static_assert(sizeof(ModuleInfo2) == 0x160);
+
+// The loaded game modules, executable first; system libraries are HLE, not modules.
+static int KYTY_SYSV_ABI KernelGetModuleList2(int32_t* handles, uint64_t num, uint64_t* count) {
+	PRINT_NAME();
+
+	if (handles == nullptr || count == nullptr) {
+		return LibKernel::KERNEL_ERROR_EFAULT;
+	}
+	const auto ids = Common::Singleton<Loader::RuntimeLinker>::Instance()->GetProgramIds();
+	if (ids.size() > num) {
+		return LibKernel::KERNEL_ERROR_ENOMEM;
+	}
+	std::copy(ids.begin(), ids.end(), handles);
+	*count = ids.size();
+	return OK;
+}
+
+static int KYTY_SYSV_ABI KernelGetModuleInfo2(int32_t handle, ModuleInfo2* info) {
+	PRINT_NAME();
+
+	if (info == nullptr) {
+		return LibKernel::KERNEL_ERROR_EFAULT;
+	}
+	if (info->st_size != sizeof(ModuleInfo2)) {
+		return LibKernel::KERNEL_ERROR_EINVAL;
+	}
+	const auto* program =
+	    Common::Singleton<Loader::RuntimeLinker>::Instance()->FindProgramById(handle);
+	if (program == nullptr) {
+		return LibKernel::KERNEL_ERROR_ESRCH;
+	}
+
+	*info = {sizeof(ModuleInfo2)};
+	std::snprintf(info->name, sizeof(info->name), "%s",
+	              Common::PathToString(program->file_name.filename()).c_str());
+	const auto* phdr = program->elf->GetPhdr();
+	for (Loader::Elf64_Half i = 0;
+	     i < program->elf->GetEhdr()->e_phnum && info->segment_count < std::size(info->segments);
+	     i++) {
+		const auto& p = phdr[i];
+		if (p.p_memsz != 0 && (p.p_type == Loader::PT_LOAD || p.p_type == Loader::PT_OS_RELRO)) {
+			// PF_R, PF_W, PF_X are bits 2, 1, 0; read, write, execute are bits 0, 1, 2.
+			const int32_t prot = static_cast<int32_t>(((p.p_flags & Loader::PF_R) >> 2u) |
+			                                          (p.p_flags & Loader::PF_W) |
+			                                          ((p.p_flags & Loader::PF_X) << 2u));
+			info->segments[info->segment_count++] = {program->base_vaddr + p.p_vaddr,
+			                                         static_cast<uint32_t>(p.p_memsz), prot};
+		}
+	}
+	return OK;
+}
+
+LIB_DEFINE(InitLibKernelModuleInfo) {
+	LIB_FUNC("ZzzC3ZGVAkc", KernelGetModuleList2);
+	LIB_FUNC("QgsKEUfkqMA", KernelGetModuleInfo2);
+}
+
+} // namespace LibKernelModuleInfo
+
 namespace Posix {
 
-LIB_VERSION("Posix", 1, "libkernel", 1, 1);
+LIB_NAME("Posix", "libkernel");
 
 int KYTY_SYSV_ABI getpagesize() {
 	PRINT_NAME();
@@ -2084,6 +2175,12 @@ int KYTY_SYSV_ABI rmdir(const char* path) {
 	return POSIX_CALL(LibKernel::FileSystem::KernelRmdir(path));
 }
 
+int KYTY_SYSV_ABI rename(const char* from, const char* to) {
+	PRINT_NAME();
+
+	return POSIX_CALL(LibKernel::FileSystem::KernelRename(from, to));
+}
+
 int64_t KYTY_SYSV_ABI lseek(int d, int64_t offset, int whence) {
 	PRINT_NAME();
 
@@ -2148,6 +2245,20 @@ int KYTY_SYSV_ABI fsync(int d) {
 	PRINT_NAME();
 
 	return POSIX_CALL(LibKernel::FileSystem::KernelFsync(d));
+}
+
+void* KYTY_SYSV_ABI mmap(void* addr, size_t len, int prot, int flags, int fd, int64_t offset) {
+	PRINT_NAME();
+
+	constexpr int GUEST_MAP_SHARING = 0x0003; // MAP_SHARED | MAP_PRIVATE
+	constexpr int GUEST_MAP_ANON    = 0x1000;
+
+	// Anonymous memory is flexible memory; the length rounds up to whole pages.
+	EXIT_NOT_IMPLEMENTED((flags & GUEST_MAP_ANON) == 0 || fd != -1 || offset != 0);
+	const int result = POSIX_CALL(LibKernel::Memory::KernelMapFlexibleMemory(
+	    &addr, (len + 0x3fff) & ~size_t {0x3fff}, prot,
+	    flags & ~(GUEST_MAP_SHARING | GUEST_MAP_ANON)));
+	return result == 0 ? addr : reinterpret_cast<void*>(-1);
 }
 
 int KYTY_SYSV_ABI socket(int family, int type, int protocol) {
@@ -2307,13 +2418,12 @@ int KYTY_SYSV_ABI UmtxOp(volatile void* address, int operation, uint64_t value,
 				const auto timeout_ns = duration.tv_sec > (max_ns - duration.tv_nsec) / 1000000000
 				                            ? max_ns
 				                            : duration.tv_sec * 1000000000 + duration.tv_nsec;
-				return POSIX_CALL(LibKernel::SyncOnAddress::Wait64(
-				    static_cast<volatile uint64_t*>(address), value, std::chrono::nanoseconds(timeout_ns),
-				    LibKernel::KernelDispatchPendingSignalForCurrentThread));
+				return POSIX_CALL(
+				    LibKernel::SyncOnAddress::Wait64(static_cast<volatile uint64_t*>(address),
+					                                 value, std::chrono::nanoseconds(timeout_ns)));
 			}
 			return POSIX_CALL(LibKernel::SyncOnAddress::Wait64(
-			    static_cast<volatile uint64_t*>(address), value, nullptr,
-			    LibKernel::KernelDispatchPendingSignalForCurrentThread));
+			    static_cast<volatile uint64_t*>(address), value, nullptr));
 		case UMTX_OP_WAKE:
 			{
 				const int woken = LibKernel::SyncOnAddress::Wake(address, static_cast<int32_t>(value));
@@ -2328,13 +2438,15 @@ LIB_DEFINE(InitLibKernel_1_Posix) {
 	LIB_FUNC("lLMT9vJAck0", clock_gettime);
 	LIB_FUNC("smIj7eqzZE8", clock_getres);
 	LIB_FUNC("n88vx3C5nW8", gettimeofday);
-	LIB_FUNC("NhpspxdjEKU", nanosleep);
-	LIB_FUNC("yS8U2TGCe1A", nanosleep);
-	LIB_FUNC("E6ao34wPw+U", stat);
+	LIB_FUNC_IN("libkernel", "NhpspxdjEKU", nanosleep);
+	LIB_FUNC_POSIX_KERNEL("yS8U2TGCe1A", nanosleep);
+	LIB_FUNC_POSIX_KERNEL("E6ao34wPw+U", stat);
 	LIB_FUNC("JGMio+21L4c", mkdir);
 	LIB_FUNC("ih4CD9-gghM", Posix::ftruncate);
-	LIB_FUNC("juWbTNM+8hw", Posix::fsync);
-	LIB_FUNC("8nY19bKoiZk", Posix::fcntl);
+	LIB_FUNC_POSIX_KERNEL("juWbTNM+8hw", Posix::fsync);
+	LIB_FUNC_POSIX_KERNEL("8nY19bKoiZk", Posix::fcntl);
+	LIB_FUNC_POSIX_KERNEL("BPE9s9vQQXo", Posix::mmap);
+	LIB_FUNC_POSIX_KERNEL("NN01qLRhiqU", Posix::rename);
 	LIB_FUNC("pDuPEf3m4fI", Posix::sem_init);
 	LIB_FUNC("cDW233RAwWo", Posix::sem_destroy);
 	LIB_FUNC("YCV5dGGBcCo", Posix::sem_wait);
@@ -2344,29 +2456,29 @@ LIB_DEFINE(InitLibKernel_1_Posix) {
 	LIB_FUNC("IKP8typ0QUk", Posix::sem_post);
 	LIB_FUNC("Bq+LRV-N6Hk", Posix::sem_getvalue);
 
-	LIB_FUNC("OxhIB8LB-PQ", Posix::pthread_create);
+	LIB_FUNC_POSIX_KERNEL("OxhIB8LB-PQ", Posix::pthread_create);
 	LIB_FUNC("Jmi+9w9u0E4", Posix::pthread_create_name_np);
-	LIB_FUNC("+U1R4WtXvoc", Posix::pthread_detach);
-	LIB_FUNC("FJrT5LuUBAU", Posix::pthread_exit);
+	LIB_FUNC_POSIX_KERNEL("+U1R4WtXvoc", Posix::pthread_detach);
+	LIB_FUNC_POSIX_KERNEL("FJrT5LuUBAU", Posix::pthread_exit);
 	LIB_FUNC("EotR8a3ASf4", Posix::pthread_self);
 	LIB_FUNC("9vyP6Z7bqzc", Posix::pthread_rename_np);
-	LIB_FUNC("lZzFeSxPl08", Posix::pthread_setcancelstate);
+	LIB_FUNC_POSIX_KERNEL("lZzFeSxPl08", Posix::pthread_setcancelstate);
 	LIB_FUNC("a2P9wYGeZvc", Posix::pthread_setprio);
 	LIB_FUNC("FIs3-UQT9sg", Posix::pthread_getschedparam);
-	LIB_FUNC("P41kTWUS3EI", Posix::pthread_getschedparam);
+	LIB_FUNC_IN("libkernel", "P41kTWUS3EI", Posix::pthread_getschedparam);
 	LIB_FUNC("Xs9hdiD7sAA", Posix::pthread_setschedparam);
 	LIB_FUNC("oIRFTjoILbg", LibKernel::PthreadSetschedparam);
 	LIB_FUNC("B5GmVDKwpn0", Posix::pthread_yield);
-	LIB_FUNC("h9CcP3J0oVM", Posix::pthread_join);
-	LIB_FUNC("wtkt-teR1so", Posix::pthread_attr_init);
-	LIB_FUNC("zHchY8ft5pk", Posix::pthread_attr_destroy);
+	LIB_FUNC_POSIX_KERNEL("h9CcP3J0oVM", Posix::pthread_join);
+	LIB_FUNC_POSIX_KERNEL("wtkt-teR1so", Posix::pthread_attr_init);
+	LIB_FUNC_POSIX_KERNEL("zHchY8ft5pk", Posix::pthread_attr_destroy);
 	LIB_FUNC("vQm4fDEsWi8", Posix::pthread_attr_getstack);
 	LIB_FUNC("-SrbXpGR1f0", Posix::pthread_attr_setstack);
 	LIB_FUNC("2Q0z6rnBrTE", Posix::pthread_attr_setstacksize);
 	LIB_FUNC("Ucsu-OK+els", Posix::pthread_attr_get_np);
 	LIB_FUNC("RtLRV-pBTTY", Posix::pthread_attr_getschedpolicy);
 	LIB_FUNC("JarMIy8kKEY", Posix::pthread_attr_setschedpolicy);
-	LIB_FUNC("E+tyo3lp5Lw", Posix::pthread_attr_setdetachstate);
+	LIB_FUNC_POSIX_KERNEL("E+tyo3lp5Lw", Posix::pthread_attr_setdetachstate);
 	LIB_FUNC("euKRgm0Vn2M", Posix::pthread_attr_setschedparam);
 	LIB_FUNC("7ZlAakEf0Qg", Posix::pthread_attr_setinheritsched);
 	LIB_FUNC("0qOtCR-ZHck", Posix::pthread_attr_getstacksize);
@@ -2374,24 +2486,23 @@ LIB_DEFINE(InitLibKernel_1_Posix) {
 	LIB_FUNC("JKyG3SWyA10", Posix::pthread_attr_setguardsize);
 	LIB_FUNC("JNkVVsVDmOk", Posix::pthread_attr_getguardsize);
 	LIB_FUNC("qlk9pSLsUmM", Posix::pthread_attr_getschedparam);
-	LIB_FUNC("FXPWHNk8Of0", Posix::pthread_attr_getschedparam);
-	LIB_FUNC("7Xl257M4VNI", LibKernel::PthreadEqual);
+	LIB_FUNC_POSIX_KERNEL("7Xl257M4VNI", LibKernel::PthreadEqual);
 	LIB_FUNC("7H0iTOciTLo", Posix::pthread_mutex_lock);
-	LIB_FUNC("K-jXhbt2gn4", Posix::pthread_mutex_trylock);
+	LIB_FUNC_POSIX_KERNEL("K-jXhbt2gn4", Posix::pthread_mutex_trylock);
 	LIB_FUNC("2Z+PpY6CaJg", Posix::pthread_mutex_unlock);
-	LIB_FUNC("ttHNfU+qDBU", Posix::pthread_mutex_init);
-	LIB_FUNC("dQHWEsJtoE4", Posix::pthread_mutexattr_init);
-	LIB_FUNC("mDmgMOGVUqg", Posix::pthread_mutexattr_settype);
+	LIB_FUNC_POSIX_KERNEL("ttHNfU+qDBU", Posix::pthread_mutex_init);
+	LIB_FUNC_POSIX_KERNEL("dQHWEsJtoE4", Posix::pthread_mutexattr_init);
+	LIB_FUNC_POSIX_KERNEL("mDmgMOGVUqg", Posix::pthread_mutexattr_settype);
 	LIB_FUNC("5txKfcMUAok", Posix::pthread_mutexattr_setprotocol);
-	LIB_FUNC("HF7lK46xzjY", Posix::pthread_mutexattr_destroy);
-	LIB_FUNC("ltCfaGr2JGE", Posix::pthread_mutex_destroy);
+	LIB_FUNC_POSIX_KERNEL("HF7lK46xzjY", Posix::pthread_mutexattr_destroy);
+	LIB_FUNC_POSIX_KERNEL("ltCfaGr2JGE", Posix::pthread_mutex_destroy);
 	LIB_FUNC("mkx2fVhNMsg", Posix::pthread_cond_broadcast);
 	LIB_FUNC("2MOy+rUfuhQ", Posix::pthread_cond_signal);
-	LIB_FUNC("0TyVk4MSLt0", Posix::pthread_cond_init);
+	LIB_FUNC_POSIX_KERNEL("0TyVk4MSLt0", Posix::pthread_cond_init);
 	LIB_FUNC("Op8TBGY5KHg", Posix::pthread_cond_wait);
 	LIB_FUNC("Z4QosVuAsA0", Posix::pthread_once);
-	LIB_FUNC("1471ajPzxh0", Posix::pthread_rwlock_destroy);
-	LIB_FUNC("ytQULN-nhL4", Posix::pthread_rwlock_init);
+	LIB_FUNC_POSIX_KERNEL("1471ajPzxh0", Posix::pthread_rwlock_destroy);
+	LIB_FUNC_POSIX_KERNEL("ytQULN-nhL4", Posix::pthread_rwlock_init);
 	LIB_FUNC("sIlRvQqsN2Y", Posix::pthread_rwlock_wrlock);
 	LIB_FUNC("SFxTMOfuCkE", Posix::pthread_rwlock_tryrdlock);
 	LIB_FUNC("XhWHn6P5R7U", Posix::pthread_rwlock_trywrlock);
@@ -2442,14 +2553,14 @@ LIB_DEFINE(InitLibKernel_1_Posix) {
 	LIB_FUNC("lUk6wrGXyMw", Posix::recvfrom);
 	LIB_FUNC("4n51s0zEf0c", Posix::inet_pton);
 	LIB_FUNC("5jRCs2axtr4", Posix::inet_ntop);
-	LIB_FUNC("cfwBSQyr5Ys", cfwBSQyr5Ys);
+	LIB_FUNC_IN("libkernel", "cfwBSQyr5Ys", cfwBSQyr5Ys);
 }
 
 } // namespace Posix
 
 namespace Coredump {
 
-LIB_VERSION("Coredump", 1, "Coredump", 1, 1);
+LIB_NAME("Coredump", "libkernel");
 
 static uint64_t g_coredump_handler         = 0;
 static uint64_t g_coredump_handler_context = 0;
@@ -2482,7 +2593,7 @@ int KYTY_SYSV_ABI sceCoredumpUnregisterCoredumpHandler() {
 
 namespace Fiber {
 
-LIB_VERSION("Fiber", 1, "Fiber", 1, 1);
+LIB_NAME("Fiber", "Fiber");
 
 constexpr int32_t FIBER_ERROR_NULL       = -2141650943; /* 0x80590001 */
 constexpr int32_t FIBER_ERROR_ALIGNMENT  = -2141650942; /* 0x80590002 */
@@ -3366,6 +3477,8 @@ LIB_DEFINE(InitLibKernel_1_Mem) {
 	LIB_FUNC("n1-v6FgU7MQ", Memory::KernelConfiguredFlexibleMemorySize);
 	LIB_FUNC("vSMAm3cxYTY", LibKernel::OnHostStack<&Memory::KernelMprotect>::Call);
 	LIB_FUNC("9bfdLIyuwCY", LibKernel::OnHostStack<&Memory::KernelMtypeprotect>::Call);
+	LIB_FUNC("RPAHEYSOt1s", LibKernel::OnHostStack<&Memory::KernelWriteRemapIntoPrtCommand>::Call);
+	LIB_FUNC("vnKYv2NuO5U", LibKernel::OnHostStack<&Memory::KernelWriteUnmapToPrtCommand>::Call);
 	LIB_FUNC("2SKEx6bSq-4", LibKernel::OnHostStack<&Memory::KernelBatchMap>::Call);
 	LIB_FUNC("kBJzF8x4SyE", LibKernel::OnHostStack<&Memory::KernelBatchMap2>::Call);
 	LIB_FUNC("pU-QydtGcGY", Memory::KernelMemoryPoolReserve);
@@ -3514,12 +3627,12 @@ LIB_DEFINE(InitLibKernel_1_Pthread) {
 	LIB_FUNC("2MOy+rUfuhQ", Posix::pthread_cond_signal);
 	LIB_FUNC("o69RpYO-Mu0", LibKernel::PthreadCondSignalto);
 	LIB_FUNC("BmMjYxmew1w", LibKernel::PthreadCondTimedwait);
-	LIB_FUNC("27bAgiJmOh0", Posix::pthread_cond_timedwait);
+	LIB_FUNC_POSIX_KERNEL("27bAgiJmOh0", Posix::pthread_cond_timedwait);
 	LIB_FUNC("m5-2bsNfv7s", LibKernel::PthreadCondattrInit);
-	LIB_FUNC("mKoTx03HRWA", Posix::pthread_condattr_init);
+	LIB_FUNC_POSIX_KERNEL("mKoTx03HRWA", Posix::pthread_condattr_init);
 	LIB_FUNC("waPcxYiR3WA", LibKernel::PthreadCondattrDestroy);
-	LIB_FUNC("dJcuQVn6-Iw", Posix::pthread_condattr_destroy);
-	LIB_FUNC("EjllaAqAPZo", Posix::pthread_condattr_setclock);
+	LIB_FUNC_POSIX_KERNEL("dJcuQVn6-Iw", Posix::pthread_condattr_destroy);
+	LIB_FUNC_POSIX_KERNEL("EjllaAqAPZo", Posix::pthread_condattr_setclock);
 
 	LIB_FUNC("wRYVA5Zolso", LibKernel::KernelClockGetres);
 	LIB_FUNC("QBi7HCK03hw", LibKernel::KernelClockGettime);
@@ -3542,11 +3655,11 @@ LIB_DEFINE(InitLibKernel_1_Pthread) {
 	LIB_FUNC("Op8TBGY5KHg", Posix::pthread_cond_wait);
 	LIB_FUNC("14bOACANTBo", Posix::pthread_once);
 	LIB_FUNC("Z4QosVuAsA0", Posix::pthread_once);
-	LIB_FUNC("Oy6IpwgtYOk", Posix::lseek);
-	LIB_FUNC("ezv-RSBNKqI", Posix::pread);
-	LIB_FUNC("C2kJ-byS5rM", Posix::pwrite);
-	LIB_FUNC("9eMlfusH4sU", Posix::flock);
-	LIB_FUNC("mqQMh1zPPT8", Posix::fstat);
+	LIB_FUNC_POSIX_KERNEL("Oy6IpwgtYOk", Posix::lseek);
+	LIB_FUNC_POSIX_KERNEL("ezv-RSBNKqI", Posix::pread);
+	LIB_FUNC_POSIX_KERNEL("C2kJ-byS5rM", Posix::pwrite);
+	LIB_FUNC_POSIX_KERNEL("9eMlfusH4sU", Posix::flock);
+	LIB_FUNC_POSIX_KERNEL("mqQMh1zPPT8", Posix::fstat);
 
 	LIB_FUNC("z0dtnPxYgtg", chmod);
 	LIB_FUNC("VAzswvTOCzI", Posix::unlink);
@@ -3586,6 +3699,7 @@ LIB_DEFINE(InitLibKernel_1) {
 	LibKernelApr::InitLibKernel_1_Apr(s);
 	Posix::InitLibKernel_1_Posix(s);
 	LibKernelWriteThrottling::InitLibKernelWriteThrottling(s);
+	LibKernelModuleInfo::InitLibKernelModuleInfo(s);
 
 	LIB_OBJECT("f7uOxY9mM1U", &LibKernel::g_stack_chk_guard);
 	LIB_OBJECT("djxxOmW6-aw", &LibKernel::g_progname);
@@ -3600,12 +3714,15 @@ LIB_DEFINE(InitLibKernel_1) {
 	LIB_FUNC("6Z83sYWFlA8", LibKernel::exit);
 	LIB_FUNC("8OnWXlgQlvo", LibKernel::KernelRtldThreadAtexitDecrement);
 	LIB_FUNC("959qrazPIrg", LibKernel::KernelGetProcParam);
+	LIB_FUNC("GGeRJk1XdWc", LibKernel::KernelGetProsperoCompiledSdkVersion);
+	LIB_FUNC("yu17wG8L5FI", LibKernel::KernelIsTrinityHardware);
 	LIB_FUNC("tU5e3f9gSiU", LibKernel::KernelIsTrinityMode);
 	LIB_FUNC("yu17wG8L5FI", LibKernel::KernelIsTrinitySoc);
 	LIB_FUNC("NH6xARDOVv8", LibKernel::KernelGetOperationMode);
 	LIB_FUNC("fTx66l5iWIA", FileSystem::KernelFsync);
+	LIB_FUNC("30Rh4ixbKy4", FileSystem::KernelFsync); // sceKernelFdatasync
 	LIB_FUNC("uvT2iYBBnkY", LibKernel::KernelSync);
-	LIB_FUNC("HoLVWNanBBc", LibKernel::getpid);
+	LIB_FUNC_POSIX_KERNEL("HoLVWNanBBc", LibKernel::getpid);
 	LIB_FUNC("9BcDykPmo1I", LibKernel::get_error_addr);
 	LIB_FUNC("k+AXqu2-eBc", Posix::getpagesize);
 	LIB_FUNC("bnZxYgAFeA0", LibKernel::KernelGetSanitizerNewReplaceExternal);
@@ -3663,16 +3780,11 @@ LIB_DEFINE(InitLibKernel_1) {
 	LIB_FUNC("B2n8aDorSH4", Posix::KernelSyncOnAddressWait32);
 	LIB_FUNC("PZQhiiLXRFs", Posix::KernelSyncOnAddressWait64);
 	LIB_FUNC("q2y-wDIVWZA", Posix::KernelSyncOnAddressWake);
+	LIB_FUNC_IN("libkernel_sync_on_address", "q2y-wDIVWZA", Posix::KernelSyncOnAddressWake);
 
-	AddLibkernelUnityFunc(s, "Qhv5ARAoOEc",
-	                      reinterpret_cast<uint64_t>(LibKernel::KernelRemoveExceptionHandler),
-	                      "LibKernel::KernelRemoveExceptionHandler");
-	AddLibkernelUnityFunc(s, "il03nluKfMk",
-	                      reinterpret_cast<uint64_t>(LibKernel::KernelRaiseException),
-	                      "LibKernel::KernelRaiseException");
-	AddLibkernelUnityFunc(s, "WkwEd3N7w0Y",
-	                      reinterpret_cast<uint64_t>(LibKernel::KernelInstallExceptionHandler),
-	                      "LibKernel::KernelInstallExceptionHandler");
+	LIB_FUNC_IN("libkernel_unity", "Qhv5ARAoOEc", LibKernel::KernelRemoveExceptionHandler);
+	LIB_FUNC_IN("libkernel_unity", "il03nluKfMk", LibKernel::KernelRaiseException);
+	LIB_FUNC_IN("libkernel_unity", "WkwEd3N7w0Y", LibKernel::KernelInstallExceptionHandler);
 }
 
 } // namespace Libs

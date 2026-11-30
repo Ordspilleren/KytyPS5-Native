@@ -60,7 +60,7 @@ bool CpStrictRegs() {
 }
 
 bool CpSkipResetTableRegister(const char* space, const void* table, uint32_t offset, uint32_t value) {
-	if (CpStrictRegs() || !Gen5::AgcIsResetTable(table)) {
+	if (CpStrictRegs() || !Agc::AgcIsResetTable(table)) {
 		return false;
 	}
 	static std::bitset<0x8000> logged;
@@ -652,16 +652,6 @@ KYTY_CP_OP_PARSER(CpOpGetLodStats) {
 	return 4;
 }
 
-KYTY_CP_OP_PARSER(CpOpDispatchReset) {
-	KYTY_PROFILER_FUNCTION();
-
-	EXIT_NOT_IMPLEMENTED(cmd_id != 0xC0001024);
-
-	cp.Reset();
-
-	return 1;
-}
-
 KYTY_CP_OP_PARSER(CpOpPfpSyncMe) {
 	KYTY_PROFILER_FUNCTION();
 
@@ -1172,8 +1162,9 @@ KYTY_CP_OP_PARSER(CpOpIndirectBuffer) {
 
 	const uint32_t control = buffer[2];
 
-	auto* indirect_buffer =
-	    reinterpret_cast<const uint32_t*>(buffer[0] | (static_cast<uint64_t>(buffer[1]) << 32u));
+	// The two low bits of the target DWORD are not address bits.
+	auto* indirect_buffer = reinterpret_cast<const uint32_t*>(
+	    (buffer[0] & ~0x3u) | (static_cast<uint64_t>(buffer[1]) << 32u));
 	const uint32_t indirect_num_dw = control & 0xfffffu;
 
 	if (indirect_num_dw == 0) {
@@ -1210,7 +1201,7 @@ KYTY_CP_OP_PARSER(CpOpIndirectCxRegs) {
 	}
 	// libSceAgc's default context (a context-state clear) holds every register's default, many of them
 	// state Kyty does not model; those are left out here.
-	const bool defaults = Gen5::AgcIsDefaultContextTable(indirect_buffer);
+	const bool defaults = Agc::AgcIsDefaultContextTable(indirect_buffer);
 	for (uint32_t i = 0; i < indirect_num_dw; i++, indirect_buffer += 2) {
 		// Keep the encoded offset for packet control values, and use the normalized offset
 		// only for register dispatch.
@@ -1548,7 +1539,7 @@ KYTY_CP_OP_PARSER(CpOpSetUconfigReg) {
 	// libSceAgc's markers. The packets that follow one do its work here: a flip block's RELEASE_MEM
 	// raises the flip's interrupt, a wait block's padding holds the wait, a queue reset writes the
 	// register tables and pops a pushed context itself.
-	if (Gen5::AgcIsInternalDataPacket(cmd_id, buffer)) {
+	if (Agc::AgcIsInternalDataPacket(cmd_id, buffer)) {
 		return KYTY_PM4_LEN(cmd_id) - 1u;
 	}
 
@@ -1682,7 +1673,7 @@ KYTY_CP_OP_PARSER(CpOpWriteData) {
 	auto dw_num = (cmd_id >> 16u) & 0x3fffu;
 
 	auto  write_control = buffer[0];
-	auto* dst = reinterpret_cast<uint32_t*>(buffer[1] | (static_cast<uint64_t>(buffer[2]) << 32u));
+	const uint64_t dst = buffer[1] | (static_cast<uint64_t>(buffer[2]) << 32u);
 
 	// libSceAgc's debug markers write the rest of their string to SQ_THREAD_TRACE_USERDATA_3 (register
 	// 0xc343, DST_SEL 0): thread-trace data, nothing to do here.
@@ -2087,7 +2078,6 @@ static constexpr auto MakeContextIndirectTable() {
 	                             Pm4::VGT_HOS_MAX_TESS_LEVEL,
 	                             Pm4::VGT_HOS_MIN_TESS_LEVEL,
 	                             Pm4::VGT_ESGS_RING_ITEMSIZE,
-	                             Pm4::VGT_PRIMITIVEID_EN,
 	                             Pm4::VGT_REUSE_OFF,
 	                             Pm4::VGT_TESS_DISTRIBUTION,
 	                             Pm4::VGT_PRIMITIVEID_RESET,
@@ -2127,6 +2117,7 @@ static constexpr auto MakeContextIndirectTable() {
 		cp.GetCtx().SetGsOutPrimType(value);
 	};
 	table[Pm4::VGT_TF_PARAM]          = [](KYTY_HW_REG_ARGS) { cp.GetCtx().SetTfParam(value); };
+	table[Pm4::VGT_PRIMITIVEID_EN] = [](KYTY_HW_REG_ARGS) { cp.GetCtx().SetPrimitiveIdEnable(value & 1u); };
 	table[Pm4::VGT_DRAW_PAYLOAD_CNTL] = [](KYTY_HW_REG_ARGS) {
 		cp.GetCtx().SetDrawPayloadControl(value);
 	};
@@ -2167,6 +2158,8 @@ static constexpr auto MakeContextIndirectTable() {
 		    KYTY_PM4_GET(value, DB_SHADER_CONTROL, EXEC_ON_NOOP) != 0;
 		db_shader_control.alpha_to_mask_disable =
 		    KYTY_PM4_GET(value, DB_SHADER_CONTROL, ALPHA_TO_MASK_DISABLE) != 0;
+		db_shader_control.depth_before_shader =
+		    KYTY_PM4_GET(value, DB_SHADER_CONTROL, DEPTH_BEFORE_SHADER) != 0;
 		cp.GetCtx().SetDepthShaderControl(db_shader_control);
 	};
 

@@ -7,283 +7,307 @@
 
 namespace Libs {
 
-namespace LibGen5 {
+namespace Graphics::Agc {
 
-LIB_VERSION("Graphics5", 1, "Graphics5", 1, 1);
-
-namespace Gen5 = Graphics::Gen5;
+LIB_NAME("Agc", "Agc");
 
 // Registers the HLE export, or with KYTY_AGC_REFERENCE a wrapper that also runs the real library's
 // export and compares (libs/agcDiff.h).
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
 #define AGC_FUNC(n, f)                                                                             \
-	if (Gen5::AgcDiff::Requested()) {                                                              \
-		auto* wrapped = &Gen5::AgcDiff::Wrap<&f, __LINE__>::Call;                                  \
-		Gen5::AgcDiff::Register(reinterpret_cast<const void*>(wrapped), n, #f);                    \
-		LIB_ADD(n, wrapped, Loader::SymbolType::Func);                                             \
+	if (Agc::AgcDiff::Requested()) {                                                              \
+		auto* wrapped = &Agc::AgcDiff::Wrap<&f, __LINE__>::Call;                                  \
+		Agc::AgcDiff::Register(reinterpret_cast<const void*>(wrapped), n, #f);                    \
+		LIB_FUNC(n, wrapped);                                             \
 	} else {                                                                                       \
 		LIB_FUNC(n, f);                                                                            \
 	}
 
 LIB_DEFINE(InitAgcDriver_1) {
-	PRINT_NAME_ENABLE(true);
+	LIB_FUNC("23LRUSvYu1M", AgcInit);
+	LIB_FUNC("2JtWUUiYBXs", AgcGetRegisterDefaults2);
+	LIB_FUNC("wRbq6ZjNop4", AgcGetRegisterDefaults2Internal);
+	LIB_FUNC("f3dg2CSgRKY", AgcCreateShader);
+	LIB_FUNC("dolOmWH+huQ", AgcGetFusedShaderSize);
+	LIB_FUNC("fd5Bp5tGTgo", AgcFuseShaderHalves_0200);
+	LIB_FUNC("nApJjpKNBl4", AgcFuseShaderHalves);
+	LIB_FUNC("vcmNN+AAXnY", AgcSetCxRegIndirectPatchSetAddress);
+	LIB_FUNC("Qrj4c+61z4A", AgcSetShRegIndirectPatchSetAddress);
+	LIB_FUNC("6lNcCp+fxi4", AgcSetUcRegIndirectPatchSetAddress);
+	LIB_FUNC("whb1RL7K4Ss", AgcSetCxRegIndirectPatchSetNumRegisters);
+	LIB_FUNC("nCUgItdN2ms", AgcSetShRegIndirectPatchSetNumRegisters);
+	LIB_FUNC("fRG-JOH5+sI", AgcSetUcRegIndirectPatchSetNumRegisters);
+	LIB_FUNC("d-6uF9sZDIU", AgcSetCxRegIndirectPatchAddRegisters);
+	LIB_FUNC("z2duB-hHQSM", AgcSetShRegIndirectPatchAddRegisters);
+	LIB_FUNC("vRoArM9zaIk", AgcSetUcRegIndirectPatchAddRegisters);
+	LIB_FUNC("D9sr1xGUriE", AgcCreatePrimState);
+	LIB_FUNC("Y3ymLfZ1384", AgcUpdatePrimState);
+	LIB_FUNC("NKIzURsgV7I", AgcGetGsOversubscription);
+	LIB_FUNC("HV4j+E0MBHE", AgcCreateInterpolantMapping);
+	LIB_FUNC("V++UgBtQhn0", AgcGetDataPacketPayloadAddress);
+	LIB_FUNC("s+VGAMDQ0AQ", AgcGetDataPacketPayloadRange);
+	LIB_FUNC("fPSCdQxgpSw", AgcWriteDataPatchSetAddressOrOffset);
+	LIB_FUNC("2BS4EtAaF28", AgcJumpPatchSetTarget);
+	LIB_FUNC("h9z6+0hEydk", AgcSuspendPoint);
+	LIB_FUNC("qj7QZpgr9Uw", AgcDcbContextStateOp);
+	LIB_FUNC("H6vHS5cidSA", AgcDcbContextStateOpGetSize);
+	LIB_FUNC("BfBDZGbti7A", AgcGetIsTrinityMode);
+	LIB_FUNC("dbOlWdppb4o", AgcCreateInterpolantMapping2);
 
-	AGC_FUNC("23LRUSvYu1M", Gen5::AgcInit);
-	AGC_FUNC("2JtWUUiYBXs", Gen5::AgcGetRegisterDefaults2);
-	AGC_FUNC("wRbq6ZjNop4", Gen5::AgcGetRegisterDefaults2Internal);
-	AGC_FUNC("f3dg2CSgRKY", Gen5::AgcCreateShader);
-	AGC_FUNC("dolOmWH+huQ", Gen5::AgcGetFusedShaderSize);
-	AGC_FUNC("fd5Bp5tGTgo", Gen5::AgcFuseShaderHalves_0200);
-	AGC_FUNC("nApJjpKNBl4", Gen5::AgcFuseShaderHalves);
-	AGC_FUNC("vcmNN+AAXnY", Gen5::AgcSetCxRegIndirectPatchSetAddress);
-	AGC_FUNC("Qrj4c+61z4A", Gen5::AgcSetShRegIndirectPatchSetAddress);
-	AGC_FUNC("6lNcCp+fxi4", Gen5::AgcSetUcRegIndirectPatchSetAddress);
-	AGC_FUNC("whb1RL7K4Ss", Gen5::AgcSetCxRegIndirectPatchSetNumRegisters);
-	AGC_FUNC("nCUgItdN2ms", Gen5::AgcSetShRegIndirectPatchSetNumRegisters);
-	AGC_FUNC("fRG-JOH5+sI", Gen5::AgcSetUcRegIndirectPatchSetNumRegisters);
-	AGC_FUNC("d-6uF9sZDIU", Gen5::AgcSetCxRegIndirectPatchAddRegisters);
-	AGC_FUNC("z2duB-hHQSM", Gen5::AgcSetShRegIndirectPatchAddRegisters);
-	AGC_FUNC("vRoArM9zaIk", Gen5::AgcSetUcRegIndirectPatchAddRegisters);
-	AGC_FUNC("D9sr1xGUriE", Gen5::AgcCreatePrimState);
-	AGC_FUNC("Y3ymLfZ1384", Gen5::AgcUpdatePrimState);
-	AGC_FUNC("NKIzURsgV7I", Gen5::AgcGetGsOversubscription);
-	AGC_FUNC("HV4j+E0MBHE", Gen5::AgcCreateInterpolantMapping);
-	AGC_FUNC("V++UgBtQhn0", Gen5::AgcGetDataPacketPayloadAddress);
-	AGC_FUNC("s+VGAMDQ0AQ", Gen5::AgcGetDataPacketPayloadRange);
-	AGC_FUNC("fPSCdQxgpSw", Gen5::AgcWriteDataPatchSetAddressOrOffset);
-	AGC_FUNC("2BS4EtAaF28", Gen5::AgcJumpPatchSetTarget);
-	AGC_FUNC("h9z6+0hEydk", Gen5::AgcSuspendPoint);
-	AGC_FUNC("qj7QZpgr9Uw", Gen5::AgcDcbContextStateOp);
-	AGC_FUNC("H6vHS5cidSA", Gen5::AgcDcbContextStateOpGetSize);
-	AGC_FUNC("BfBDZGbti7A", Gen5::AgcGetIsTrinityMode);
-	AGC_FUNC("dbOlWdppb4o", Gen5::AgcCreateInterpolantMapping2);
+	AGC_FUNC("23LRUSvYu1M", Agc::AgcInit);
+	AGC_FUNC("2JtWUUiYBXs", Agc::AgcGetRegisterDefaults2);
+	AGC_FUNC("wRbq6ZjNop4", Agc::AgcGetRegisterDefaults2Internal);
+	AGC_FUNC("f3dg2CSgRKY", Agc::AgcCreateShader);
+	AGC_FUNC("dolOmWH+huQ", Agc::AgcGetFusedShaderSize);
+	AGC_FUNC("fd5Bp5tGTgo", Agc::AgcFuseShaderHalves_0200);
+	AGC_FUNC("nApJjpKNBl4", Agc::AgcFuseShaderHalves);
+	AGC_FUNC("vcmNN+AAXnY", Agc::AgcSetCxRegIndirectPatchSetAddress);
+	AGC_FUNC("Qrj4c+61z4A", Agc::AgcSetShRegIndirectPatchSetAddress);
+	AGC_FUNC("6lNcCp+fxi4", Agc::AgcSetUcRegIndirectPatchSetAddress);
+	AGC_FUNC("whb1RL7K4Ss", Agc::AgcSetCxRegIndirectPatchSetNumRegisters);
+	AGC_FUNC("nCUgItdN2ms", Agc::AgcSetShRegIndirectPatchSetNumRegisters);
+	AGC_FUNC("fRG-JOH5+sI", Agc::AgcSetUcRegIndirectPatchSetNumRegisters);
+	AGC_FUNC("d-6uF9sZDIU", Agc::AgcSetCxRegIndirectPatchAddRegisters);
+	AGC_FUNC("z2duB-hHQSM", Agc::AgcSetShRegIndirectPatchAddRegisters);
+	AGC_FUNC("vRoArM9zaIk", Agc::AgcSetUcRegIndirectPatchAddRegisters);
+	AGC_FUNC("D9sr1xGUriE", Agc::AgcCreatePrimState);
+	AGC_FUNC("Y3ymLfZ1384", Agc::AgcUpdatePrimState);
+	AGC_FUNC("NKIzURsgV7I", Agc::AgcGetGsOversubscription);
+	AGC_FUNC("HV4j+E0MBHE", Agc::AgcCreateInterpolantMapping);
+	AGC_FUNC("V++UgBtQhn0", Agc::AgcGetDataPacketPayloadAddress);
+	AGC_FUNC("s+VGAMDQ0AQ", Agc::AgcGetDataPacketPayloadRange);
+	AGC_FUNC("fPSCdQxgpSw", Agc::AgcWriteDataPatchSetAddressOrOffset);
+	AGC_FUNC("2BS4EtAaF28", Agc::AgcJumpPatchSetTarget);
+	AGC_FUNC("h9z6+0hEydk", Agc::AgcSuspendPoint);
+	AGC_FUNC("qj7QZpgr9Uw", Agc::AgcDcbContextStateOp);
+	AGC_FUNC("H6vHS5cidSA", Agc::AgcDcbContextStateOpGetSize);
+	AGC_FUNC("BfBDZGbti7A", Agc::AgcGetIsTrinityMode);
+	AGC_FUNC("dbOlWdppb4o", Agc::AgcCreateInterpolantMapping2);
 
-	AGC_FUNC("F0ZXt5q0ZTA", Gen5::AgcDriverGetDefaultOwner);
-	AGC_FUNC("F0Y42t-3e18", Gen5::AgcDriverInitResourceRegistration);
-	AGC_FUNC("AOLcoIkQDgM", Gen5::AgcDriverQueryResourceRegistrationUserMemoryRequirements);
-	AGC_FUNC("uJziRsODk1c", Gen5::AgcDriverGetResourceRegistrationMaxNameLength);
-	AGC_FUNC("X-Nm5KLREeg", Gen5::AgcDriverRegisterOwner);
-	AGC_FUNC("W5z4eZrjEas", Gen5::AgcDriverRegisterResource);
-	AGC_FUNC("ZLJk9r2+2Aw", Gen5::AgcDriverUnregisterOwnerAndResources);
-	AGC_FUNC("pWLG7WOpVcw", Gen5::AgcDriverUnregisterResource);
-	AGC_FUNC("3AyTaWcF-H8", Gen5::AgcDriverRegisterWorkloadStream);
-	AGC_FUNC("n5ElQVYsU1A", Gen5::AgcDriverUnregisterWorkloadStream);
-	AGC_FUNC("t8PLXbBCiRA", Gen5::AgcDriverGetWorkloadStreamInfo);
+	AGC_FUNC("F0ZXt5q0ZTA", Agc::AgcDriverGetDefaultOwner);
+	AGC_FUNC("F0Y42t-3e18", Agc::AgcDriverInitResourceRegistration);
+	AGC_FUNC("AOLcoIkQDgM", Agc::AgcDriverQueryResourceRegistrationUserMemoryRequirements);
+	AGC_FUNC("uJziRsODk1c", Agc::AgcDriverGetResourceRegistrationMaxNameLength);
+	AGC_FUNC("X-Nm5KLREeg", Agc::AgcDriverRegisterOwner);
+	AGC_FUNC("W5z4eZrjEas", Agc::AgcDriverRegisterResource);
+	AGC_FUNC("ZLJk9r2+2Aw", Agc::AgcDriverUnregisterOwnerAndResources);
+	AGC_FUNC("pWLG7WOpVcw", Agc::AgcDriverUnregisterResource);
+	AGC_FUNC("3AyTaWcF-H8", Agc::AgcDriverRegisterWorkloadStream);
+	AGC_FUNC("n5ElQVYsU1A", Agc::AgcDriverUnregisterWorkloadStream);
+	AGC_FUNC("t8PLXbBCiRA", Agc::AgcDriverGetWorkloadStreamInfo);
 
-	AGC_FUNC("LtTouSCZjHM", Gen5::AgcCbNop);
-	AGC_FUNC("t7PlZ9nt5Lc", Gen5::AgcCbNopGetSize);
-	AGC_FUNC("k3GhuSNmBLU", Gen5::AgcCbDispatch);
-	AGC_FUNC("Abendgtz+3o", Gen5::AgcCbDispatchGetSize);
-	AGC_FUNC("w1KFAHVqpaU", Gen5::AgcCbBranch);
-	AGC_FUNC("uZW-mqsxkrM", Gen5::AgcCbBranchGetSize);
-	AGC_FUNC("7Wa3aeJgeVU", Gen5::AgcBranchPatchSetThenTarget);
-	AGC_FUNC("n2fD4A+pb+g", Gen5::AgcCbSetShRegisterRangeDirect);
-	AGC_FUNC("bxGoVxpdSPQ", Gen5::AgcCbSetShRegisterRangeDirectGetSize);
-	AGC_FUNC("UZbQjYAwwXM", Gen5::AgcCbSetShRegistersDirect);
-	AGC_FUNC("03RZmELWWzw", Gen5::AgcCbSetUcRegistersDirect);
-	AGC_FUNC("wr23dPKyWc0", Gen5::AgcCbReleaseMem);
-	AGC_FUNC("hL7C0IRpWZI", Gen5::AgcCbQueueEndOfPipeActionGetSize);
-	AGC_FUNC("T6xuVw0KUJo", Gen5::AgcDebugRaiseException);
-	AGC_FUNC("JrtiDtKeS38", Gen5::AgcAcbResetQueue);
-	AGC_FUNC("cFazmnXpJOE", Gen5::AgcAcbEventWrite);
-	AGC_FUNC("KT-hTp-Ch14", Gen5::AgcAcbAcquireMem);
-	AGC_FUNC("ewobAQeMo5k", Gen5::AgcAcbAcquireMemGetSize);
-	AGC_FUNC("qyM2bxYFPAk", Gen5::AgcAcbCondExec);
-	AGC_FUNC("ozKzBP4aki4", Gen5::AgcAcbCondExecGetSize);
-	AGC_FUNC("e1DFTg+Sd8U", Gen5::AgcAcbJump);
-	AGC_FUNC("b-oySn+G2tE", Gen5::AgcAcbJumpGetSize);
-	AGC_FUNC("DwICrVxerkY", Gen5::AgcAcbRewind);
-	AGC_FUNC("htn36gPnBk4", Gen5::AgcAcbWaitRegMem);
-	AGC_FUNC("q4VuU-QsLOE", Gen5::AgcAcbMemSemaphore);
-	AGC_FUNC("idlaArvdXEs", Gen5::AgcAcbWaitOnAddressGetSize);
-	AGC_FUNC("-RnpfpxIhec", Gen5::AgcAcbDmaData);
-	AGC_FUNC("qzMN2XKGA4k", Gen5::AgcAcbCopyData);
-	AGC_FUNC("CbQh3DKMSno", Gen5::AgcAcbCopyDataGetSize);
-	AGC_FUNC("j3EtxFkSIhQ", Gen5::AgcAcbDispatchIndirect);
-	AGC_FUNC("eZ4+17OQz4Q", Gen5::AgcAcbWriteData);
-	AGC_FUNC("xAeBOa0A3kk", Gen5::AgcAcbSetMarker);
-	AGC_FUNC("cpCILPya5Zk", Gen5::AgcAcbPushMarker);
-	AGC_FUNC("6mFxkVqdmbQ", Gen5::AgcAcbPopMarker);
-	AGC_FUNC("ebixW91gpPw", Gen5::AgcAcbSetFlip);
-	AGC_FUNC("GPbUp9jXQa8", Gen5::AgcAcbWaitUntilSafeForRendering);
-	AGC_FUNC("rVOmPz2RBlg", Gen5::AgcAcbSetWorkloadsActive);
-	AGC_FUNC("opR1JeJZCBU", Gen5::AgcAcbSetWorkloadComplete);
-	AGC_FUNC("TRO721eVt4g", Gen5::AgcDcbResetQueue);
-	AGC_FUNC("MWiElSNE8j8", Gen5::AgcDcbWaitUntilSafeForRendering);
-	AGC_FUNC("LFSPFmGc9Hg", Gen5::AgcDcbSetWorkloadsActive);
-	AGC_FUNC("hEK26Wdny6s", Gen5::AgcDcbSetWorkloadComplete);
-	AGC_FUNC("QhCbS4X9Rl8", Gen5::AgcDcbSetMarker);
-	AGC_FUNC("pFLArOT53+w", Gen5::AgcDcbSetShRegisterDirect);
-	AGC_FUNC("LHFXRrlTPD8", Gen5::AgcDcbSetCxRegisterDirect);
-	AGC_FUNC("1DeUNpRIDDA", Gen5::AgcDcbSetCxRegisterDirectGetSize);
-	AGC_FUNC("w4-d0n60hdo", Gen5::AgcDcbSetUcRegisterDirect);
-	AGC_FUNC("ZvwO9euwYzc", Gen5::AgcDcbSetCxRegistersIndirect);
-	AGC_FUNC("GBCh3zCihoU", Gen5::AgcDcbSetCxRegistersIndirectGetSize);
-	AGC_FUNC("-HOOCn0JY48", Gen5::AgcDcbSetShRegistersIndirect);
-	AGC_FUNC("nNlUtdDDvZ0", Gen5::AgcDcbSetShRegistersIndirectGetSize);
-	AGC_FUNC("hvUfkUIQcOE", Gen5::AgcDcbSetUcRegistersIndirect);
-	AGC_FUNC("GIIW2J37e70", Gen5::AgcDcbSetIndexSize);
-	AGC_FUNC("l4fM9K-Lyks", Gen5::AgcDcbSetIndexBuffer);
-	AGC_FUNC("8N2tmT3jmC8", Gen5::AgcDcbSetIndexCount);
-	AGC_FUNC("tSBxhAPyytQ", Gen5::AgcDcbSetNumInstances);
-	AGC_FUNC("6DFuRKT4C9w", Gen5::AgcDcbSetNumInstancesGetSize);
-	AGC_FUNC("q88lQ+GP5Yk", Gen5::AgcDcbDrawIndex);
-	AGC_FUNC("6ee9Hd3EWXQ", Gen5::AgcDcbDrawIndexGetSize);
-	AGC_FUNC("Ikfdt-rIqCE", Gen5::AgcJumpPatchSetTarget_0300);
-	AGC_FUNC("Rlx+bykm0r0", Gen5::AgcDcbDrawIndexMultiInstanced);
-	AGC_FUNC("mR9j7+SfM34", Gen5::AgcDcbDrawIndexMultiInstancedGetSize);
-	AGC_FUNC("Yw0jKSqop+E", Gen5::AgcDcbDrawIndexAuto);
-	AGC_FUNC("WrdP9Zxx3lQ", Gen5::AgcDcbDrawIndexAutoGetSize);
-	AGC_FUNC("B+aG9DUnTKA", Gen5::AgcDcbDrawIndexOffset);
-	AGC_FUNC("qMlfB1ZhMDc", Gen5::AgcDcbDrawIndexOffsetGetSize);
-	AGC_FUNC("RmaJwLtc8rY", Gen5::AgcDcbSetBaseIndirectArgs);
-	AGC_FUNC("1q1titRBL6o", Gen5::AgcDcbDrawIndirect);
-	AGC_FUNC("cxPZ4Wgvdj8", Gen5::AgcDcbDrawIndirectGetSize);
-	AGC_FUNC("kUlvghKs-mA", Gen5::AgcDcbDrawIndirectMulti);
-	AGC_FUNC("t1vNu082-jM", Gen5::AgcDcbDrawIndexIndirect);
-	AGC_FUNC("ypVBz4uPKcQ", Gen5::AgcDcbDrawIndexIndirectMulti);
-	AGC_FUNC("CtB+A9-VxO0", Gen5::AgcDcbDispatchIndirect);
-	AGC_FUNC("w8HVkEeXPv8", Gen5::AgcDcbDispatchIndirectGetSize);
-	AGC_FUNC("aJf+j5yntiU", Gen5::AgcDcbEventWrite);
-	AGC_FUNC("C4l9fB17t8w", Gen5::AgcDcbEventWriteGetSize);
-	AGC_FUNC("57labkp+rSQ", Gen5::AgcDcbAcquireMem);
-	AGC_FUNC("-vnlTPPXPrw", Gen5::AgcDcbAcquireMemGetSize);
-	AGC_FUNC("1rZSWUv1IRc", Gen5::AgcDcbCopyData);
-	AGC_FUNC("b5u0Jzm8TF8", Gen5::AgcDcbCopyDataGetSize); // SpongeBob PPSA26893
-	AGC_FUNC("WmAc2MEj6Io", Gen5::AgcDcbDmaData);
-	AGC_FUNC("xSAR0LTcRKM", Gen5::AgcDcbJump);
-	AGC_FUNC("VEGu4dixjUg", Gen5::AgcDcbJumpGetSize);
-	AGC_FUNC("QIXCsbipds0", Gen5::AgcDcbRewindGetSize);
-	AGC_FUNC("zfcxg-ewMK8", Gen5::AgcDcbRewind);
-	AGC_FUNC("BIPexNBSGog", Gen5::AgcDcbCondExec);
-	AGC_FUNC("ou16V5hh5sg", Gen5::AgcDcbCondExecGetSize);
-	AGC_FUNC("bbFueFP+J4k", Gen5::AgcDcbSetPredication);
-	AGC_FUNC("-KRzWekV120", Gen5::AgcDcbSetIndexSize_0600);
-	AGC_FUNC("IxYiarKlXxM", Gen5::AgcDmaDataPatchSetDstAddressOrOffset);
-	AGC_FUNC("cdDRpqcFGbU", Gen5::AgcDmaDataPatchSetSrcAddressOrOffsetOrImmediate);
-	AGC_FUNC("Lkf86B98qPc", Gen5::AgcGetPacketSize);
-	AGC_FUNC("w6Dj1VJt5qY", Gen5::AgcSetPacketPredication);
-	AGC_FUNC("n8vgpaQg6dA", Gen5::AgcSetRangePredication);
-	AGC_FUNC("K2mciNVxUCE", Gen5::AgcSetNop);
-	AGC_FUNC("i1jyy49AjXU", Gen5::AgcDcbWriteData);
-	AGC_FUNC("p9tI+yTvx68", Gen5::AgcDcbWriteDataGetSize);
-	AGC_FUNC("vuSXe69VILM", Gen5::AgcDcbGetLodStats);
-	AGC_FUNC("VmW0Tdpy420", Gen5::AgcDcbWaitRegMem);
-	AGC_FUNC("43WJ08sSugE", Gen5::AgcDcbWaitOnAddressGetSize);
-	AGC_FUNC("+kSrjIVxKFE", Gen5::AgcDcbPushMarker);
-	AGC_FUNC("H7uZqCoNuWk", Gen5::AgcDcbPopMarker);
-	AGC_FUNC("u2T2DiA5hRI", Gen5::AgcDcbStallCommandBufferParser);
-	AGC_FUNC("3KDcnM3lrcU", Gen5::AgcWaitRegMemPatchAddress);
-	AGC_FUNC("7nOoijNPvEU", Gen5::AgcWaitRegMemPatchReference);
-	AGC_FUNC("0fWWK5uG9rQ", Gen5::AgcQueueEndOfPipeActionPatchAddress);
-	AGC_FUNC("MlEw1feXcjg", Gen5::AgcQueueEndOfPipeActionPatchData);
-	AGC_FUNC("ORWsxIbk4TE", Gen5::AgcCondExecPatchSetEnd);
-	AGC_FUNC("YWTKOju587o", Gen5::AgcCondExecPatchSetCommandAddress);
-	AGC_FUNC("k-JpyR2dYAM", Gen5::AgcCondExecPatchSetEnd);            // sceAgcAsyncCondExecPatchSetEnd
-	AGC_FUNC("3ZWa3AoyWZQ", Gen5::AgcCondExecPatchSetCommandAddress); // sceAgcAsyncCondExecPatchSetCommandAddress
-	AGC_FUNC("ziVA3whp3p4", Gen5::AgcRewindPatchSetRewindState);
-	AGC_FUNC("eWaWyFegzgQ", Gen5::AgcRewindPatchSetRewindState);      // sceAgcAsyncRewindPatchSetRewindState
-	AGC_FUNC("YUeqkyT7mEQ", Gen5::AgcDcbSetFlip);
-	AGC_FUNC("G0jrLdvEqDw", Gen5::AgcDcbMemSemaphore);
-	AGC_FUNC("1-gUn1PI4Sw", Gen5::AgcDcbAtomicMem);
-	AGC_FUNC("XKKuA6VkSRc", Gen5::AgcAcbAtomicMem);
-	AGC_FUNC("oz6zQq1JwCE", Gen5::AgcDcbAtomicMemGetSize);
-	AGC_FUNC("da1Sm8-QDoU", Gen5::AgcAcbAtomicMemGetSize);
-	AGC_FUNC("7toV+elXqNM", Gen5::AgcCbCondWrite);
-	AGC_FUNC("FuVbkyKlf+s", Gen5::AgcCbCondWriteGetSize);
-	AGC_FUNC("0ZOG0jc9nRg", Gen5::AgcAcbRewindGetSize);
-	AGC_FUNC("2ccJz9LQI+w", Gen5::AgcDcbDmaDataGetSize);
-	AGC_FUNC("M0ttm8h7SKA", Gen5::AgcAcbDmaDataGetSize);
-	AGC_FUNC("PxKWV2fVAps", Gen5::AgcAcbDispatchIndirectGetSize);
-	AGC_FUNC("Y-5vneiBtzk", Gen5::AgcAcbEventWriteGetSize);
-	AGC_FUNC("ca4KPvp0qLQ", Gen5::AgcDcbSetIndexSizeGetSize);
-	AGC_FUNC("j4emHHndCPY", Gen5::AgcDcbSetIndexBufferGetSize);
-	AGC_FUNC("mljzuGDZRQ4", Gen5::AgcDcbSetIndexCountGetSize);
-	AGC_FUNC("mStuvI0zOtc", Gen5::AgcDcbDrawIndexIndirectGetSize);
-	AGC_FUNC("pYoKs3lPy88", Gen5::AgcDcbDrawIndirectMultiGetSize);
-	AGC_FUNC("hcIxS8pmXF4", Gen5::AgcAcbAtomicGdsGetSize);
-	AGC_FUNC("1tB0xkLNjcw", Gen5::AgcDcbAtomicGdsGetSize);
-	AGC_FUNC("pH3-dfRpfA0", Gen5::AgcDcbAtomicGds);
-	AGC_FUNC("cduV1f0dcGQ", Gen5::AgcAcbAtomicGds);
-	AGC_FUNC("eCjKaqeeQ5s", Gen5::AgcAcbPrimeUtcl2GetSize);
-	AGC_FUNC("KjPeVduz6jU", Gen5::AgcDcbPrimeUtcl2GetSize);
-	AGC_FUNC("F8NLhWvFemI", Gen5::AgcAcbQueueEndOfShaderActionGetSize);
-	AGC_FUNC("zg6u-N6Otxs", Gen5::AgcDcbQueueEndOfShaderActionGetSize);
-	AGC_FUNC("9S4noWrUI0s", Gen5::AgcDcbSetBaseDispatchIndirectArgsGetSize);
-	AGC_FUNC("MMlmJAL7N5w", Gen5::AgcDcbSetBaseDrawIndirectArgsGetSize);
-	AGC_FUNC("yheJGN-ay+A", Gen5::AgcDcbSetBoolPredicationEnableGetSize);
-	AGC_FUNC("XN+Iuu7XsM8", Gen5::AgcDcbSetZPassPredicationEnableGetSize);
-	AGC_FUNC("AFIh8SQkYlQ", Gen5::AgcDcbSetIndexIndirectArgsGetSize);
-	AGC_FUNC("QhPDD513V0w", Gen5::AgcDcbSetShRegisterDirectGetSize);
-	AGC_FUNC("aP1Ki9G3++4", Gen5::AgcDcbSetUcRegisterDirectGetSize);
-	AGC_FUNC("UQGTw4xRlcM", Gen5::AgcDcbSetUcRegistersIndirectGetSize);
-	AGC_FUNC("+u6dKSLWM2o", Gen5::AgcDcbStallCommandBufferParserGetSize);
-	AGC_FUNC("yUBESvCCJ4I", Gen5::AgcCbSetShRegistersDirectGetSize);
-	AGC_FUNC("TGEZzUWLbrc", Gen5::AgcCbSetUcRegistersDirectGetSize);
-	AGC_FUNC("JOWmDrl+j20", Gen5::AgcCbSetUcRegisterRangeDirectGetSize);
-	AGC_FUNC("r98I08t+LOg", Gen5::AgcDcbDrawIndexIndirectMultiGetSize);
-	AGC_FUNC("jt3pl7EN17o", Gen5::AgcDcbPrimeUtcl2);
-	AGC_FUNC("szG7hz2yEhA", Gen5::AgcAcbPrimeUtcl2);
-	AGC_FUNC("0o3VDdtA6nM", Gen5::AgcDcbSetIndexIndirectArgs);
-	AGC_FUNC("MDLD5Ly94Xk", Gen5::AgcCbSetUcRegisterRangeDirect);
-	AGC_FUNC("W0WEyog0f74", Gen5::AgcAcquireMemSetEngine);
-	AGC_FUNC("GXBlM-ekzrI", Gen5::AgcBranchPatchSetCompareAddress);
-	AGC_FUNC("xb8VgcXQhvI", Gen5::AgcBranchPatchSetThenTargetAddress);
-	AGC_FUNC("QmfvaYpsOcI", Gen5::AgcBranchPatchSetElseTargetAddress);
-	AGC_FUNC("rP5xLdOf26k", Gen5::AgcBranchPatchSetElseTarget);
-	AGC_FUNC("J8YCgfKAMQs", Gen5::AgcQueueEndOfPipeActionPatchGcrCntl);
-	AGC_FUNC("T9fjQIINoeE", Gen5::AgcQueueEndOfPipeActionPatchType);
-	AGC_FUNC("n485EBnIWmk", Gen5::AgcWaitRegMemPatchCompareFunction);
-	AGC_FUNC("hXAnLgDHCoI", Gen5::AgcWaitRegMemPatchMask);
-	AGC_FUNC("eAy8eGNsCuU", Gen5::AgcWriteDataPatchCachePolicy);
-	AGC_FUNC("y5K5tPktiL8", Gen5::AgcWriteDataPatchCachePolicy);
-	AGC_FUNC("tmy-+rBpspY", Gen5::AgcWriteDataPatchDst);
-	AGC_FUNC("EJBA4dbmvfg", Gen5::AgcWriteDataPatchDstSel);
-	AGC_FUNC("d4NZIlguzv0", Gen5::AgcWriteDataPatchAddress);
-	AGC_FUNC("CQsSq6l6+kA", Gen5::AgcGetDataPacketPayloadStart);
-	AGC_FUNC("rUuVjyR+Rd4", Gen5::AgcDcbGetLodStatsGetSize);
-	AGC_FUNC("vLrBL8DQiz8", Gen5::AgcDcbSetPredicationDisableGetSize);
-	AGC_FUNC("ms1xVoZ-Vwc", Gen5::AgcDcbBeginOcclusionQueryGetSize);
-	AGC_FUNC("P1CugZ99Uzc", Gen5::AgcDcbEndOcclusionQueryGetSize);
-	AGC_FUNC("v3G+IipShZs", Gen5::AgcSetSemaphoreMemory);
-	AGC_FUNC("hFQ9pUxoLQ4", Gen5::AgcGetSemaphoreLabel);
+	AGC_FUNC("LtTouSCZjHM", Agc::AgcCbNop);
+	AGC_FUNC("t7PlZ9nt5Lc", Agc::AgcCbNopGetSize);
+	AGC_FUNC("k3GhuSNmBLU", Agc::AgcCbDispatch);
+	AGC_FUNC("Abendgtz+3o", Agc::AgcCbDispatchGetSize);
+	AGC_FUNC("w1KFAHVqpaU", Agc::AgcCbBranch);
+	AGC_FUNC("uZW-mqsxkrM", Agc::AgcCbBranchGetSize);
+	AGC_FUNC("7Wa3aeJgeVU", Agc::AgcBranchPatchSetThenTarget);
+	AGC_FUNC("n2fD4A+pb+g", Agc::AgcCbSetShRegisterRangeDirect);
+	AGC_FUNC("bxGoVxpdSPQ", Agc::AgcCbSetShRegisterRangeDirectGetSize);
+	AGC_FUNC("UZbQjYAwwXM", Agc::AgcCbSetShRegistersDirect);
+	AGC_FUNC("03RZmELWWzw", Agc::AgcCbSetUcRegistersDirect);
+	AGC_FUNC("wr23dPKyWc0", Agc::AgcCbReleaseMem);
+	AGC_FUNC("hL7C0IRpWZI", Agc::AgcCbQueueEndOfPipeActionGetSize);
+	AGC_FUNC("T6xuVw0KUJo", Agc::AgcDebugRaiseException);
+	AGC_FUNC("JrtiDtKeS38", Agc::AgcAcbResetQueue);
+	AGC_FUNC("cFazmnXpJOE", Agc::AgcAcbEventWrite);
+	AGC_FUNC("KT-hTp-Ch14", Agc::AgcAcbAcquireMem);
+	AGC_FUNC("ewobAQeMo5k", Agc::AgcAcbAcquireMemGetSize);
+	AGC_FUNC("qyM2bxYFPAk", Agc::AgcAcbCondExec);
+	AGC_FUNC("ozKzBP4aki4", Agc::AgcAcbCondExecGetSize);
+	AGC_FUNC("e1DFTg+Sd8U", Agc::AgcAcbJump);
+	AGC_FUNC("b-oySn+G2tE", Agc::AgcAcbJumpGetSize);
+	AGC_FUNC("DwICrVxerkY", Agc::AgcAcbRewind);
+	AGC_FUNC("htn36gPnBk4", Agc::AgcAcbWaitRegMem);
+	AGC_FUNC("q4VuU-QsLOE", Agc::AgcAcbMemSemaphore);
+	AGC_FUNC("idlaArvdXEs", Agc::AgcAcbWaitOnAddressGetSize);
+	AGC_FUNC("-RnpfpxIhec", Agc::AgcAcbDmaData);
+	AGC_FUNC("qzMN2XKGA4k", Agc::AgcAcbCopyData);
+	AGC_FUNC("CbQh3DKMSno", Agc::AgcAcbCopyDataGetSize);
+	AGC_FUNC("j3EtxFkSIhQ", Agc::AgcAcbDispatchIndirect);
+	AGC_FUNC("eZ4+17OQz4Q", Agc::AgcAcbWriteData);
+	AGC_FUNC("xAeBOa0A3kk", Agc::AgcAcbSetMarker);
+	AGC_FUNC("cpCILPya5Zk", Agc::AgcAcbPushMarker);
+	AGC_FUNC("6mFxkVqdmbQ", Agc::AgcAcbPopMarker);
+	AGC_FUNC("ebixW91gpPw", Agc::AgcAcbSetFlip);
+	AGC_FUNC("GPbUp9jXQa8", Agc::AgcAcbWaitUntilSafeForRendering);
+	AGC_FUNC("rVOmPz2RBlg", Agc::AgcAcbSetWorkloadsActive);
+	AGC_FUNC("opR1JeJZCBU", Agc::AgcAcbSetWorkloadComplete);
+	AGC_FUNC("TRO721eVt4g", Agc::AgcDcbResetQueue);
+	AGC_FUNC("MWiElSNE8j8", Agc::AgcDcbWaitUntilSafeForRendering);
+	AGC_FUNC("LFSPFmGc9Hg", Agc::AgcDcbSetWorkloadsActive);
+	AGC_FUNC("hEK26Wdny6s", Agc::AgcDcbSetWorkloadComplete);
+	AGC_FUNC("QhCbS4X9Rl8", Agc::AgcDcbSetMarker);
+	AGC_FUNC("pFLArOT53+w", Agc::AgcDcbSetShRegisterDirect);
+	AGC_FUNC("LHFXRrlTPD8", Agc::AgcDcbSetCxRegisterDirect);
+	AGC_FUNC("1DeUNpRIDDA", Agc::AgcDcbSetCxRegisterDirectGetSize);
+	AGC_FUNC("w4-d0n60hdo", Agc::AgcDcbSetUcRegisterDirect);
+	AGC_FUNC("ZvwO9euwYzc", Agc::AgcDcbSetCxRegistersIndirect);
+	AGC_FUNC("GBCh3zCihoU", Agc::AgcDcbSetCxRegistersIndirectGetSize);
+	AGC_FUNC("-HOOCn0JY48", Agc::AgcDcbSetShRegistersIndirect);
+	AGC_FUNC("nNlUtdDDvZ0", Agc::AgcDcbSetShRegistersIndirectGetSize);
+	AGC_FUNC("hvUfkUIQcOE", Agc::AgcDcbSetUcRegistersIndirect);
+	AGC_FUNC("GIIW2J37e70", Agc::AgcDcbSetIndexSize);
+	AGC_FUNC("l4fM9K-Lyks", Agc::AgcDcbSetIndexBuffer);
+	AGC_FUNC("8N2tmT3jmC8", Agc::AgcDcbSetIndexCount);
+	AGC_FUNC("tSBxhAPyytQ", Agc::AgcDcbSetNumInstances);
+	AGC_FUNC("6DFuRKT4C9w", Agc::AgcDcbSetNumInstancesGetSize);
+	AGC_FUNC("q88lQ+GP5Yk", Agc::AgcDcbDrawIndex);
+	AGC_FUNC("6ee9Hd3EWXQ", Agc::AgcDcbDrawIndexGetSize);
+	AGC_FUNC("Ikfdt-rIqCE", Agc::AgcJumpPatchSetTarget_0300);
+	AGC_FUNC("Rlx+bykm0r0", Agc::AgcDcbDrawIndexMultiInstanced);
+	AGC_FUNC("mR9j7+SfM34", Agc::AgcDcbDrawIndexMultiInstancedGetSize);
+	AGC_FUNC("Yw0jKSqop+E", Agc::AgcDcbDrawIndexAuto);
+	AGC_FUNC("WrdP9Zxx3lQ", Agc::AgcDcbDrawIndexAutoGetSize);
+	AGC_FUNC("B+aG9DUnTKA", Agc::AgcDcbDrawIndexOffset);
+	AGC_FUNC("qMlfB1ZhMDc", Agc::AgcDcbDrawIndexOffsetGetSize);
+	AGC_FUNC("RmaJwLtc8rY", Agc::AgcDcbSetBaseIndirectArgs);
+	AGC_FUNC("1q1titRBL6o", Agc::AgcDcbDrawIndirect);
+	AGC_FUNC("cxPZ4Wgvdj8", Agc::AgcDcbDrawIndirectGetSize);
+	AGC_FUNC("kUlvghKs-mA", Agc::AgcDcbDrawIndirectMulti);
+	AGC_FUNC("t1vNu082-jM", Agc::AgcDcbDrawIndexIndirect);
+	AGC_FUNC("ypVBz4uPKcQ", Agc::AgcDcbDrawIndexIndirectMulti);
+	AGC_FUNC("CtB+A9-VxO0", Agc::AgcDcbDispatchIndirect);
+	AGC_FUNC("w8HVkEeXPv8", Agc::AgcDcbDispatchIndirectGetSize);
+	AGC_FUNC("aJf+j5yntiU", Agc::AgcDcbEventWrite);
+	AGC_FUNC("C4l9fB17t8w", Agc::AgcDcbEventWriteGetSize);
+	AGC_FUNC("57labkp+rSQ", Agc::AgcDcbAcquireMem);
+	AGC_FUNC("-vnlTPPXPrw", Agc::AgcDcbAcquireMemGetSize);
+	AGC_FUNC("1rZSWUv1IRc", Agc::AgcDcbCopyData);
+	AGC_FUNC("b5u0Jzm8TF8", Agc::AgcDcbCopyDataGetSize); // SpongeBob PPSA26893
+	AGC_FUNC("WmAc2MEj6Io", Agc::AgcDcbDmaData);
+	AGC_FUNC("xSAR0LTcRKM", Agc::AgcDcbJump);
+	AGC_FUNC("VEGu4dixjUg", Agc::AgcDcbJumpGetSize);
+	AGC_FUNC("QIXCsbipds0", Agc::AgcDcbRewindGetSize);
+	AGC_FUNC("zfcxg-ewMK8", Agc::AgcDcbRewind);
+	AGC_FUNC("BIPexNBSGog", Agc::AgcDcbCondExec);
+	AGC_FUNC("ou16V5hh5sg", Agc::AgcDcbCondExecGetSize);
+	AGC_FUNC("bbFueFP+J4k", Agc::AgcDcbSetPredication);
+	AGC_FUNC("-KRzWekV120", Agc::AgcDcbSetIndexSize_0600);
+	AGC_FUNC("IxYiarKlXxM", Agc::AgcDmaDataPatchSetDstAddressOrOffset);
+	AGC_FUNC("cdDRpqcFGbU", Agc::AgcDmaDataPatchSetSrcAddressOrOffsetOrImmediate);
+	AGC_FUNC("Lkf86B98qPc", Agc::AgcGetPacketSize);
+	AGC_FUNC("w6Dj1VJt5qY", Agc::AgcSetPacketPredication);
+	AGC_FUNC("n8vgpaQg6dA", Agc::AgcSetRangePredication);
+	AGC_FUNC("K2mciNVxUCE", Agc::AgcSetNop);
+	AGC_FUNC("i1jyy49AjXU", Agc::AgcDcbWriteData);
+	AGC_FUNC("p9tI+yTvx68", Agc::AgcDcbWriteDataGetSize);
+	AGC_FUNC("vuSXe69VILM", Agc::AgcDcbGetLodStats);
+	AGC_FUNC("VmW0Tdpy420", Agc::AgcDcbWaitRegMem);
+	AGC_FUNC("43WJ08sSugE", Agc::AgcDcbWaitOnAddressGetSize);
+	AGC_FUNC("+kSrjIVxKFE", Agc::AgcDcbPushMarker);
+	AGC_FUNC("H7uZqCoNuWk", Agc::AgcDcbPopMarker);
+	AGC_FUNC("u2T2DiA5hRI", Agc::AgcDcbStallCommandBufferParser);
+	AGC_FUNC("3KDcnM3lrcU", Agc::AgcWaitRegMemPatchAddress);
+	AGC_FUNC("7nOoijNPvEU", Agc::AgcWaitRegMemPatchReference);
+	AGC_FUNC("0fWWK5uG9rQ", Agc::AgcQueueEndOfPipeActionPatchAddress);
+	AGC_FUNC("MlEw1feXcjg", Agc::AgcQueueEndOfPipeActionPatchData);
+	AGC_FUNC("ORWsxIbk4TE", Agc::AgcCondExecPatchSetEnd);
+	AGC_FUNC("YWTKOju587o", Agc::AgcCondExecPatchSetCommandAddress);
+	AGC_FUNC("k-JpyR2dYAM", Agc::AgcCondExecPatchSetEnd);            // sceAgcAsyncCondExecPatchSetEnd
+	AGC_FUNC("3ZWa3AoyWZQ", Agc::AgcCondExecPatchSetCommandAddress); // sceAgcAsyncCondExecPatchSetCommandAddress
+	AGC_FUNC("ziVA3whp3p4", Agc::AgcRewindPatchSetRewindState);
+	AGC_FUNC("eWaWyFegzgQ", Agc::AgcRewindPatchSetRewindState);      // sceAgcAsyncRewindPatchSetRewindState
+	AGC_FUNC("YUeqkyT7mEQ", Agc::AgcDcbSetFlip);
+	AGC_FUNC("G0jrLdvEqDw", Agc::AgcDcbMemSemaphore);
+	AGC_FUNC("1-gUn1PI4Sw", Agc::AgcDcbAtomicMem);
+	AGC_FUNC("XKKuA6VkSRc", Agc::AgcAcbAtomicMem);
+	AGC_FUNC("oz6zQq1JwCE", Agc::AgcDcbAtomicMemGetSize);
+	AGC_FUNC("da1Sm8-QDoU", Agc::AgcAcbAtomicMemGetSize);
+	AGC_FUNC("7toV+elXqNM", Agc::AgcCbCondWrite);
+	AGC_FUNC("FuVbkyKlf+s", Agc::AgcCbCondWriteGetSize);
+	AGC_FUNC("0ZOG0jc9nRg", Agc::AgcAcbRewindGetSize);
+	AGC_FUNC("2ccJz9LQI+w", Agc::AgcDcbDmaDataGetSize);
+	AGC_FUNC("M0ttm8h7SKA", Agc::AgcAcbDmaDataGetSize);
+	AGC_FUNC("PxKWV2fVAps", Agc::AgcAcbDispatchIndirectGetSize);
+	AGC_FUNC("Y-5vneiBtzk", Agc::AgcAcbEventWriteGetSize);
+	AGC_FUNC("ca4KPvp0qLQ", Agc::AgcDcbSetIndexSizeGetSize);
+	AGC_FUNC("j4emHHndCPY", Agc::AgcDcbSetIndexBufferGetSize);
+	AGC_FUNC("mljzuGDZRQ4", Agc::AgcDcbSetIndexCountGetSize);
+	AGC_FUNC("mStuvI0zOtc", Agc::AgcDcbDrawIndexIndirectGetSize);
+	AGC_FUNC("pYoKs3lPy88", Agc::AgcDcbDrawIndirectMultiGetSize);
+	AGC_FUNC("hcIxS8pmXF4", Agc::AgcAcbAtomicGdsGetSize);
+	AGC_FUNC("1tB0xkLNjcw", Agc::AgcDcbAtomicGdsGetSize);
+	AGC_FUNC("pH3-dfRpfA0", Agc::AgcDcbAtomicGds);
+	AGC_FUNC("cduV1f0dcGQ", Agc::AgcAcbAtomicGds);
+	AGC_FUNC("eCjKaqeeQ5s", Agc::AgcAcbPrimeUtcl2GetSize);
+	AGC_FUNC("KjPeVduz6jU", Agc::AgcDcbPrimeUtcl2GetSize);
+	AGC_FUNC("F8NLhWvFemI", Agc::AgcAcbQueueEndOfShaderActionGetSize);
+	AGC_FUNC("zg6u-N6Otxs", Agc::AgcDcbQueueEndOfShaderActionGetSize);
+	AGC_FUNC("9S4noWrUI0s", Agc::AgcDcbSetBaseDispatchIndirectArgsGetSize);
+	AGC_FUNC("MMlmJAL7N5w", Agc::AgcDcbSetBaseDrawIndirectArgsGetSize);
+	AGC_FUNC("yheJGN-ay+A", Agc::AgcDcbSetBoolPredicationEnableGetSize);
+	AGC_FUNC("XN+Iuu7XsM8", Agc::AgcDcbSetZPassPredicationEnableGetSize);
+	AGC_FUNC("AFIh8SQkYlQ", Agc::AgcDcbSetIndexIndirectArgsGetSize);
+	AGC_FUNC("QhPDD513V0w", Agc::AgcDcbSetShRegisterDirectGetSize);
+	AGC_FUNC("aP1Ki9G3++4", Agc::AgcDcbSetUcRegisterDirectGetSize);
+	AGC_FUNC("UQGTw4xRlcM", Agc::AgcDcbSetUcRegistersIndirectGetSize);
+	AGC_FUNC("+u6dKSLWM2o", Agc::AgcDcbStallCommandBufferParserGetSize);
+	AGC_FUNC("yUBESvCCJ4I", Agc::AgcCbSetShRegistersDirectGetSize);
+	AGC_FUNC("TGEZzUWLbrc", Agc::AgcCbSetUcRegistersDirectGetSize);
+	AGC_FUNC("JOWmDrl+j20", Agc::AgcCbSetUcRegisterRangeDirectGetSize);
+	AGC_FUNC("r98I08t+LOg", Agc::AgcDcbDrawIndexIndirectMultiGetSize);
+	AGC_FUNC("jt3pl7EN17o", Agc::AgcDcbPrimeUtcl2);
+	AGC_FUNC("szG7hz2yEhA", Agc::AgcAcbPrimeUtcl2);
+	AGC_FUNC("0o3VDdtA6nM", Agc::AgcDcbSetIndexIndirectArgs);
+	AGC_FUNC("MDLD5Ly94Xk", Agc::AgcCbSetUcRegisterRangeDirect);
+	AGC_FUNC("W0WEyog0f74", Agc::AgcAcquireMemSetEngine);
+	AGC_FUNC("GXBlM-ekzrI", Agc::AgcBranchPatchSetCompareAddress);
+	AGC_FUNC("xb8VgcXQhvI", Agc::AgcBranchPatchSetThenTargetAddress);
+	AGC_FUNC("QmfvaYpsOcI", Agc::AgcBranchPatchSetElseTargetAddress);
+	AGC_FUNC("rP5xLdOf26k", Agc::AgcBranchPatchSetElseTarget);
+	AGC_FUNC("J8YCgfKAMQs", Agc::AgcQueueEndOfPipeActionPatchGcrCntl);
+	AGC_FUNC("T9fjQIINoeE", Agc::AgcQueueEndOfPipeActionPatchType);
+	AGC_FUNC("n485EBnIWmk", Agc::AgcWaitRegMemPatchCompareFunction);
+	AGC_FUNC("hXAnLgDHCoI", Agc::AgcWaitRegMemPatchMask);
+	AGC_FUNC("eAy8eGNsCuU", Agc::AgcWriteDataPatchCachePolicy);
+	AGC_FUNC("y5K5tPktiL8", Agc::AgcWriteDataPatchCachePolicy);
+	AGC_FUNC("tmy-+rBpspY", Agc::AgcWriteDataPatchDst);
+	AGC_FUNC("EJBA4dbmvfg", Agc::AgcWriteDataPatchDstSel);
+	AGC_FUNC("d4NZIlguzv0", Agc::AgcWriteDataPatchAddress);
+	AGC_FUNC("CQsSq6l6+kA", Agc::AgcGetDataPacketPayloadStart);
+	AGC_FUNC("rUuVjyR+Rd4", Agc::AgcDcbGetLodStatsGetSize);
+	AGC_FUNC("vLrBL8DQiz8", Agc::AgcDcbSetPredicationDisableGetSize);
+	AGC_FUNC("ms1xVoZ-Vwc", Agc::AgcDcbBeginOcclusionQueryGetSize);
+	AGC_FUNC("P1CugZ99Uzc", Agc::AgcDcbEndOcclusionQueryGetSize);
+	AGC_FUNC("v3G+IipShZs", Agc::AgcSetSemaphoreMemory);
+	AGC_FUNC("hFQ9pUxoLQ4", Agc::AgcGetSemaphoreLabel);
 }
 
-} // namespace LibGen5
+} // namespace Graphics::Agc
 
-namespace LibGen5Driver {
+namespace Graphics::AgcDriver {
 
-LIB_VERSION("Graphics5Driver", 1, "Graphics5Driver", 1, 1);
-
-namespace Gen5Driver = Graphics::Gen5Driver;
+LIB_NAME("AgcDriver", "AgcDriver");
 
 LIB_DEFINE(InitAgcDriver_1) {
 	PRINT_NAME_ENABLE(true);
 
-	LIB_FUNC("UglJIZjGssM", Gen5Driver::AgcDriverSubmitDcb);
-	LIB_FUNC("AhGvpITrf4M", Gen5Driver::AgcDriverAgrSubmitDcb);
-	LIB_FUNC("6UzEidRZwkg", Gen5Driver::AgcDriverSubmitMultiDcbs);
-	LIB_FUNC("+T8Xo6LtFJI", Gen5Driver::AgcDriverAgrSubmitMultiDcbs);
-	LIB_FUNC("b4fpgH5ZXxQ", Gen5Driver::AgcDriverSubmitCommandBuffer);
-	LIB_FUNC("Fj7r9EHzF38", Gen5Driver::AgcDriverSubmitMultiCommandBuffers);
-	LIB_FUNC("gSRnr79F8tQ", Gen5Driver::AgcDriverSubmitAcb);
-	LIB_FUNC("HF3YllT3mXU", Gen5Driver::AgcDriverSubmitMultiAcbs);
-	LIB_FUNC("w2rJhmD+dsE", Gen5Driver::AgcDriverAddEqEvent);
-	LIB_FUNC("DL2RXaXOy88", Gen5Driver::AgcDriverDeleteEqEvent);
-	LIB_FUNC("5CdQTZIQPxM", Gen5Driver::AgcDriverGetEqEventType);
-	LIB_FUNC("Zw7uUVPulbw", Gen5Driver::AgcDriverGetEqContextId);
-	LIB_FUNC("XlNp7jzGiPo", Gen5Driver::AgcDriverSetTFRing);
-	LIB_FUNC("MM4IZSEYytQ", Gen5Driver::AgcDriverSetHsOffchipParam);
-	LIB_FUNC("Ddwk4gLT5j0", Gen5Driver::AgcDriverIsCaptureInProgress);
-	LIB_FUNC("U9ueyEhSkF4", Gen5Driver::AgcDriverRegisterDefaultOwner);
-	LIB_FUNC("Um-jkyDy9rI", Gen5Driver::AgcDriverGetSharedArena);
+	LIB_FUNC("UglJIZjGssM", AgcDriver::AgcDriverSubmitDcb);
+	LIB_FUNC("AhGvpITrf4M", AgcDriver::AgcDriverAgrSubmitDcb);
+	LIB_FUNC("6UzEidRZwkg", AgcDriver::AgcDriverSubmitMultiDcbs);
+	LIB_FUNC("+T8Xo6LtFJI", AgcDriver::AgcDriverAgrSubmitMultiDcbs);
+	LIB_FUNC("b4fpgH5ZXxQ", AgcDriver::AgcDriverSubmitCommandBuffer);
+	LIB_FUNC("Fj7r9EHzF38", AgcDriver::AgcDriverSubmitMultiCommandBuffers);
+	LIB_FUNC("gSRnr79F8tQ", AgcDriver::AgcDriverSubmitAcb);
+	LIB_FUNC("HF3YllT3mXU", AgcDriver::AgcDriverSubmitMultiAcbs);
+	LIB_FUNC("w2rJhmD+dsE", AgcDriver::AgcDriverAddEqEvent);
+	LIB_FUNC("DL2RXaXOy88", AgcDriver::AgcDriverDeleteEqEvent);
+	LIB_FUNC("5CdQTZIQPxM", AgcDriver::AgcDriverGetEqEventType);
+	LIB_FUNC("Zw7uUVPulbw", AgcDriver::AgcDriverGetEqContextId);
+	LIB_FUNC("XlNp7jzGiPo", AgcDriver::AgcDriverSetTFRing);
+	LIB_FUNC("MM4IZSEYytQ", AgcDriver::AgcDriverSetHsOffchipParam);
+	LIB_FUNC("Ddwk4gLT5j0", AgcDriver::AgcDriverIsCaptureInProgress);
+	LIB_FUNC("U9ueyEhSkF4", AgcDriver::AgcDriverRegisterDefaultOwner);
+	LIB_FUNC("Um-jkyDy9rI", AgcDriver::AgcDriverGetSharedArena);
 }
 
-} // namespace LibGen5Driver
+} // namespace Graphics::AgcDriver
 
 LIB_DEFINE(InitAgcDriver_1) {
-	LibGen5::InitAgcDriver_1(s);
-	LibGen5Driver::InitAgcDriver_1(s);
+	Graphics::Agc::InitAgcDriver_1(s);
+	Graphics::AgcDriver::InitAgcDriver_1(s);
 }
 
 } // namespace Libs

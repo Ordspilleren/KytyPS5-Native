@@ -37,7 +37,7 @@ struct Lifecycle {
 
 void GraphicsDbgDumpDcb(const char* type, uint32_t num_dw, const uint32_t* cmd_buffer);
 
-namespace Gen5 {
+namespace Agc {
 
 struct CommandBuffer;
 struct Label;
@@ -151,8 +151,8 @@ uint32_t* KYTY_SYSV_ABI AgcCbReleaseMem(CommandBuffer* buf, uint8_t action, uint
                                         uint8_t interrupt, uint32_t interrupt_ctx_id);
 uint32_t KYTY_SYSV_ABI  AgcCbQueueEndOfPipeActionGetSize();
 int KYTY_SYSV_ABI       AgcDebugRaiseException(uint32_t exception_id);
-uint32_t* KYTY_SYSV_ABI AgcAcbResetQueue(CommandBuffer* buf, uint32_t op, uint32_t idx);
-uint32_t* KYTY_SYSV_ABI AgcDcbResetQueue(CommandBuffer* buf, uint32_t op, uint32_t idx);
+uint32_t* KYTY_SYSV_ABI AgcAcbResetQueue(CommandBuffer* buf, uint32_t op, uint32_t idx = 0);
+uint32_t* KYTY_SYSV_ABI AgcDcbResetQueue(CommandBuffer* buf, uint32_t op, uint32_t idx = 0);
 uint32_t* KYTY_SYSV_ABI AgcDcbWaitUntilSafeForRendering(CommandBuffer* buf,
                                                         uint32_t       video_out_handle,
                                                         int32_t        display_buffer_index);
@@ -292,7 +292,7 @@ uint32_t* KYTY_SYSV_ABI AgcDcbDmaData(CommandBuffer* buf, uint8_t engine, uint8_
 uint32_t* KYTY_SYSV_ABI AgcDcbJump(CommandBuffer* buf, uint8_t mode, uint8_t cache_policy,
                                    const uint32_t* target, uint32_t size_in_dwords);
 uint32_t KYTY_SYSV_ABI  AgcDcbJumpGetSize();
-uint32_t KYTY_SYSV_ABI  AgcDcbRewindGetSize();
+uint64_t KYTY_SYSV_ABI  AgcDcbRewindGetSize();
 uint32_t* KYTY_SYSV_ABI AgcDcbRewind(CommandBuffer* buf, uint32_t initial_state);
 uint32_t* KYTY_SYSV_ABI AgcDcbCondExec(CommandBuffer* buf, const volatile uint32_t* address,
                                        uint32_t num_dwords);
@@ -420,9 +420,9 @@ uint32_t* KYTY_SYSV_ABI AgcAcbSetFlip(CommandBuffer* buf, uint32_t video_out_han
                                       int32_t display_buffer_index, uint32_t flip_mode,
                                       int64_t flip_arg);
 
-} // namespace Gen5
+} // namespace Agc
 
-namespace Gen5Driver {
+namespace AgcDriver {
 
 int Initialize();
 
@@ -439,6 +439,7 @@ static_assert(offsetof(Packet, dw_num) == 0x8);
 static_assert(offsetof(Packet, flags) == 0xc);
 
 int KYTY_SYSV_ABI AgcDriverSubmitDcb(const Packet* packet);
+int KYTY_SYSV_ABI AgcDriverAgrSubmit();
 int KYTY_SYSV_ABI AgcDriverSubmitMultiDcbs(uint32_t* const* dcb_gpu_addrs,
                                            const uint32_t* dcb_sizes_in_dwords, uint32_t count);
 int KYTY_SYSV_ABI AgcDriverAgrSubmitDcb(const Packet* packet);
@@ -462,7 +463,7 @@ bool KYTY_SYSV_ABI AgcDriverIsCaptureInProgress();
 int KYTY_SYSV_ABI  AgcDriverRegisterDefaultOwner();
 int KYTY_SYSV_ABI  AgcDriverGetSharedArena(void** addr, uint32_t* size);
 
-} // namespace Gen5Driver
+} // namespace AgcDriver
 
 } // namespace Libs::Graphics
 

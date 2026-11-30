@@ -50,7 +50,7 @@ namespace Libs::Graphics {
 
 static RenderContext* g_renderer = nullptr;
 
-namespace Gen5Driver {
+namespace AgcDriver {
 
 static constexpr uint64_t DriverDmemBase = 0x0fe0000000ull;
 static constexpr uint32_t DriverDmemSize = 0x200000;
@@ -67,7 +67,7 @@ struct DriverDmem {
 static DriverDmem g_driver_dmem;
 static void ReleaseDmem();
 
-} // namespace Gen5Driver
+} // namespace AgcDriver
 
 // Logs each call's arguments when true.
 static constexpr bool TraceCalls = false;
@@ -102,14 +102,14 @@ void Initialize() {
 	// command buffer's CPU tail (the flips whose release ran before the wait hold its buffer).
 	NativeGpu::ShadowSetEopFlipOrderHost([] { return g_renderer->GetVideoOut().EopFlipOrder(); });
 	// Native driver module startup reserves its DMEM before the guest can allocate it.
-	EXIT_IF(Gen5Driver::Initialize() != OK);
+	EXIT_IF(AgcDriver::Initialize() != OK);
 	ShaderInit();
 }
 
 void Shutdown() {
 	EXIT_IF(g_renderer == nullptr);
 	g_renderer->ShutdownGpu();
-	Gen5Driver::ReleaseDmem();
+	AgcDriver::ReleaseDmem();
 	VideoOut::VideoOutShutdown();
 	WindowShutdown();
 	g_renderer = nullptr;
@@ -141,7 +141,7 @@ void GraphicsDbgDumpDcb(const char* type, uint32_t num_dw, const uint32_t* cmd_b
 	}
 }
 
-namespace Gen5 {
+namespace Agc {
 
 LIB_NAME("Graphics5", "Graphics5");
 
@@ -1828,7 +1828,7 @@ static uint8_t    g_workload_streams[WORKLOAD_STREAM_MAX_ID + 1][WORKLOAD_STREAM
 // The active-workload mask of each stream in driver DMEM, which SetWorkloadsActive and
 // SetWorkloadComplete update with ATOMIC_MEM.
 static uint64_t workload_mask_address(uint32_t stream_id) {
-	return Gen5Driver::DriverDmemBase + Gen5Driver::WorkloadDmemOffset + 8ull * stream_id;
+	return AgcDriver::DriverDmemBase + AgcDriver::WorkloadDmemOffset + 8ull * stream_id;
 }
 
 // Driver start: stream 0 ("System") is registered, as libSceAgcDriver does at init.
@@ -3836,7 +3836,7 @@ uint32_t KYTY_SYSV_ABI AgcDcbJumpGetSize() {
 	return 16;
 }
 
-uint32_t KYTY_SYSV_ABI AgcDcbRewindGetSize() {
+uint64_t KYTY_SYSV_ABI AgcDcbRewindGetSize() {
 	PRINT_NAME();
 
 	return 8;
@@ -5551,7 +5551,7 @@ uint32_t* InitState(const void* key) {
 		return v != nullptr && v[0] == '1';
 	}();
 	Export* e = Find(key);
-	if (!init || e == nullptr || std::strcmp(e->name, "Gen5::AgcInit") != 0 || done.exchange(true)) {
+	if (!init || e == nullptr || std::strcmp(e->name, "Agc::AgcInit") != 0 || done.exchange(true)) {
 		return nullptr;
 	}
 	static std::vector<uint32_t> state(16384, 0u);
@@ -5929,9 +5929,9 @@ void Value(const void* hle, uint64_t stubs0, uint64_t hle_ret, uint64_t ref_ret)
 
 } // namespace AgcDiff
 
-} // namespace Gen5
+} // namespace Agc
 
-namespace Gen5Driver {
+namespace AgcDriver {
 
 LIB_NAME("Graphics5Driver", "Graphics5Driver");
 
@@ -5982,7 +5982,7 @@ int Initialize() {
 	std::memcpy(reinterpret_cast<void*>(code_address), validator.data(), sizeof(validator));
 	std::memcpy(reinterpret_cast<void*>(base), descriptor.data(), sizeof(descriptor));
 	// The active-workload masks (WorkloadDmemOffset) start zeroed with the region.
-	Gen5::workload_streams_init();
+	Agc::workload_streams_init();
 	g_driver_dmem.physical_offset = physical_offset;
 	return OK;
 }
@@ -6414,6 +6414,6 @@ int KYTY_SYSV_ABI AgcDriverGetSharedArena(void** addr, uint32_t* size) {
 	return OK;
 }
 
-} // namespace Gen5Driver
+} // namespace AgcDriver
 
 } // namespace Libs::Graphics

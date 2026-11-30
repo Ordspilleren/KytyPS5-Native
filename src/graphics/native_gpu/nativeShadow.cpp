@@ -5912,12 +5912,12 @@ private:
 			const char* mode = std::getenv("KYTY_NATIVE_GPU_AGC_DEFAULTS");
 			return mode != nullptr && std::strcmp(mode, "v11ctx") == 0;
 		}();
-		const uint32_t ver = Gen5::AgcRegisterDefaultsVersion();
+		const uint32_t ver = Agc::AgcRegisterDefaultsVersion();
 		if (v11ctx || ver == UINT32_MAX) {
 			return;
 		}
 		m_agc_start_loaded     = true;
-		const auto     state   = Gen5::AgcStartStateDefaults(ver);
+		const auto     state   = Agc::AgcStartStateDefaults(ver);
 		const uint32_t skipped = m_translator.LoadStartState(state.context, state.sh, state.uconfig);
 		if (m_agr_translator != nullptr) {
 			m_agr_translator->LoadStartState(state.context, state.sh, state.uconfig);
@@ -6061,7 +6061,7 @@ private:
 		// Until the title calls AgcInit, the version 11 public context table stands in; LoadAgcStartState
 		// then loads what libSceAgc's start buffer loads at that point.
 		if (!EnvOn("KYTY_NATIVE_GPU_NO_PS5_DEFAULTS")) {
-			const auto defaults = Gen5::AgcContextRegisterDefaults();
+			const auto defaults = Agc::AgcContextRegisterDefaults();
 			m_translator.SeedContextDefaults(defaults);
 			std::fprintf(stderr, "native shadow: seeded %zu PS5 context register defaults (version 11 public)\n", defaults.size());
 		}

@@ -210,6 +210,7 @@ uint64_t KYTY_SYSV_ABI KernelReadTsc();
 uint64_t KYTY_SYSV_ABI KernelGetProcessTime();
 uint64_t KYTY_SYSV_ABI KernelGetProcessTimeCounter();
 uint64_t KYTY_SYSV_ABI KernelGetProcessTimeCounterFrequency();
+int KYTY_SYSV_ABI      KernelGetProsperoCompiledSdkVersion(uint32_t* version);
 
 // Runs fn(arg) on the calling guest thread's host stack (its own pthread stack, idle while guest code runs),
 // as a PS5 system call runs on the kernel's stack: the title's stack and a fiber's buffer (the title's memory,
@@ -253,6 +254,8 @@ int KYTY_SYSV_ABI  pthread_detach(LibKernel::Pthread thread);
 void KYTY_SYSV_ABI pthread_exit(void* value);
 LibKernel::Pthread KYTY_SYSV_ABI pthread_self();
 int KYTY_SYSV_ABI                pthread_rename_np(LibKernel::Pthread thread, const char* name);
+void* KYTY_SYSV_ABI               mmap(void* addr, size_t len, int prot, int flags, int fd, int64_t offset);
+int KYTY_SYSV_ABI                 rename(const char* from, const char* to);
 int KYTY_SYSV_ABI                pthread_setcancelstate(int state, int* old_state);
 int KYTY_SYSV_ABI                pthread_setprio(LibKernel::Pthread thread, int prio);
 int KYTY_SYSV_ABI                pthread_getschedparam(LibKernel::Pthread thread, int* policy,
@@ -322,12 +325,12 @@ void* KYTY_SYSV_ABI pthread_getspecific(LibKernel::PthreadKey key);
 int KYTY_SYSV_ABI   pthread_mutex_destroy(LibKernel::PthreadMutex* mutex);
 int KYTY_SYSV_ABI   pthread_mutex_init(LibKernel::PthreadMutex*           mutex,
                                        const LibKernel::PthreadMutexattr* attr);
+int KYTY_SYSV_ABI   pthread_getstack(const LibKernel::PthreadAttr* __restrict attr,
+                                     void** __restrict stack_addr, size_t* __restrict stack_size);
 int KYTY_SYSV_ABI   pthread_mutexattr_init(LibKernel::PthreadMutexattr* attr);
 int KYTY_SYSV_ABI   pthread_mutexattr_settype(LibKernel::PthreadMutexattr* attr, int type);
 int KYTY_SYSV_ABI   pthread_mutexattr_setprotocol(LibKernel::PthreadMutexattr* attr, int protocol);
 int KYTY_SYSV_ABI   pthread_mutexattr_destroy(LibKernel::PthreadMutexattr* attr);
-int KYTY_SYSV_ABI   pthread_getstack(const LibKernel::PthreadAttr* __restrict attr,
-                                     void** __restrict stack_addr, size_t* __restrict stack_size);
 int64_t KYTY_SYSV_ABI lseek(int d, int64_t offset, int whence);
 
 } // namespace Posix

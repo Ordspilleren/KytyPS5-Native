@@ -44,7 +44,7 @@ void TestResetTablesCovered() {
 	std::set<uint32_t> sh_skipped;
 	std::set<uint32_t> uc_skipped;
 	for (uint32_t ver = 0; ver <= 13; ver++) {
-		const auto defaults = Gen5::AgcStartStateDefaults(ver);
+		const auto defaults = Agc::AgcStartStateDefaults(ver);
 		Check(!defaults.sh.empty(), "every version has SH defaults");
 		for (const auto& [offset, value]: defaults.sh) {
 			(void)value;
@@ -84,7 +84,7 @@ void TestResetTablesCovered() {
 
 // The size queries and patches: the values libSceAgc gives, and packets the writers fill to exactly the size asked for.
 void TestSizesAndPatches() {
-	namespace G = Libs::Graphics::Gen5;
+	namespace G = Libs::Graphics::Agc;
 	Check(G::AgcDcbAtomicGdsGetSize() == 44 && G::AgcAcbAtomicGdsGetSize() == 44 && G::AgcDcbPrimeUtcl2GetSize() == 20 && G::AgcAcbPrimeUtcl2GetSize() == 20,
 	      "fixed sizes");
 	Check(G::AgcDcbQueueEndOfShaderActionGetSize() == 32 && G::AgcAcbQueueEndOfShaderActionGetSize() == 32 && G::AgcDcbSetBaseDispatchIndirectArgsGetSize() == 16 &&
